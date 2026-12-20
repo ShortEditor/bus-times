@@ -752,8 +752,9 @@
   /* ---------- render ---------- */
   function busTagEl(kind, stale){
     var tag = document.createElement('span');
-    tag.className = 'tag ' + (stale ? 'stale' : (kind === 'live' ? 'live' : (kind === 'rider' ? 'rider' : 'sched')));
-    tag.textContent = stale ? 'No update' : (kind === 'live' ? 'Live' : (kind === 'rider' ? 'Rider-reported' : 'Scheduled'));
+    var isLive = (kind === 'live' || kind === 'feed');
+    tag.className = 'tag ' + (stale ? 'stale' : (isLive ? 'live' : (kind === 'rider' ? 'rider' : 'sched')));
+    tag.textContent = stale ? 'No update' : (isLive ? 'Live' : (kind === 'rider' ? 'Rider-reported' : 'Scheduled'));
     return tag;
   }
 
