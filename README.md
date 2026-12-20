@@ -17,6 +17,9 @@ come down the list of stops towards it.
   20 seconds. A tracked bus shows a **LIVE** tag, its registration, the distance to
   the next stop and how old its last fix is; a bus with no live position shows a
   **SCHEDULED** tag and printed times only.
+- **A rider can report a bus that does not report itself.** Buses with no live position
+  carry an **I'm on this bus** button: tap it and your phone's position becomes that
+  bus's position, labelled **RIDER-REPORTED**, until you tap off.
 - **The map is still there**, on the second tab, with every tracked bus on the route.
 
 ## Why this route
@@ -56,6 +59,32 @@ Renigunta RTO Check Post.
 - If the feed is down, or nothing is tracked on this route, the page says so and shows
   the printed timetable with no marker.
 
+## Rider-reported buses
+
+Most APSRTC buses on this route never appear in the vehicle feed. For those, a rider
+who is on the bus can stand in for the tracker:
+
+- Select the bus you are on (it is in the list at your stop before it leaves), tap
+  **I'm on this bus**, and allow location. From then on your phone's position is that
+  bus's position: people waiting at stops ahead see it on the same stop list, with its
+  distance, its ETA and its times, tagged **RIDER-REPORTED**.
+- Nothing is shared until you tap, only your position is sent, and only while sharing
+  is on. It stops the moment you tap **Tap off**.
+- It also stops by itself: the page republishes every 12 seconds, and a report that has
+  not been refreshed for 3 minutes disappears. If the tab is closed or crashes, the
+  broker's own will message clears the retained report.
+- There are no accounts. A report is a position and a trip id.
+
+The three levels of truth are always distinguishable: **LIVE** (the bus's own tracker),
+**RIDER-REPORTED** (a rider's phone), and **SCHEDULED** (the printed timetable). A bus
+the feed does track always wins over a rider report for the same trip.
+
+How it travels with no server: the page publishes to a public MQTT broker
+(`broker.emqx.io`) over WebSocket, one retained message per ride. That means the
+position of a rider who is sharing is visible to anyone who subscribes to the topic,
+and anyone can publish to it. That is acceptable for a prototype and not for a
+commercial launch without a server of its own and an authenticated publisher.
+
 ## Data and attribution
 
 - **Timetable**: the APSRTC GTFS feed from `github.com/reclaimchennai/apsrtc`
@@ -84,6 +113,10 @@ Renigunta RTO Check Post.
   bus reports the next stop as Guntur while sitting at Chilakaluripet, the marker goes
   where the sequence says and the distance shown is the real one.
 - If the live feed stops updating, the page keeps showing the printed timetable.
+- A rider report is only as good as the phone sending it, and it is not authenticated.
+- To report a bus you have to select it first, so the bus must still be ahead of the
+  stop you have chosen. A rider who opens the page hours into the journey should pick a
+  stop ahead of them to find their bus.
 
 ## Running it
 
