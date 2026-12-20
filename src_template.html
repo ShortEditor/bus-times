@@ -376,13 +376,17 @@
   var DEFAULT_ROUTE = '9083-tirupathi-vijayawada';
   var LAST_ROUTE_KEY = 'busTimes.route';
 
-  function routeShard(id){
+  // Routes travel in bundles of about five (Vercel's free plan refuses a
+  // deployment of more than 5,000 files and this feed has 5,091 routes). The
+  // bundle is a pure function of the route id, so a deep link needs no lookup.
+  function packOf(id){
     var s = 0;
     for (var i = 0; i < id.length; i++) s += id.charCodeAt(i);
-    var h = (s % 64).toString(16);
-    return h.length < 2 ? '0' + h : h;
+    var h = (s % 1024).toString(16);
+    while (h.length < 4) h = '0' + h;
+    return h;
   }
-  function routeUrl(id){ return 'data/r/' + routeShard(id) + '/' + encodeURIComponent(id) + '.json'; }
+  function routeUrl(id){ return 'data/p/' + packOf(id) + '.json'; }
   var POLL_MS = 20000;
   var STALE_FIX_MS = 12 * 60 * 1000;
   var IST = 5.5 * 3600 * 1000;
@@ -1494,8 +1498,9 @@
     return fetch(routeUrl(id)).then(function(r){
       if (!r.ok) throw new Error('route file ' + r.status);
       return r.json();
-    }).then(function(d){
-      if (!d || !d.route || !d.dirs) throw new Error('route file empty');
+    }).then(function(bundle){
+      var d = bundle && bundle.routes ? bundle.routes[id] : null;
+      if (!d || !d.route || !d.dirs) throw new Error('route not in its bundle');
       mountRoute(d);
       return d;
     });

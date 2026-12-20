@@ -6,7 +6,7 @@
 Writes:
   data/index.json            every route, for the search box
   data/manifest.json         counts and feed version, for the build check
-  data/r/<xx>/<route_id>.json  one file per route, fetched when that route is opened
+  data/p/<xxxx>.json          1,024 bundles of routes, fetched when a route is opened
 
 The route file keeps the shape the page already reads: route, feedVersion, dirs.
 """
@@ -16,6 +16,7 @@ SRC = 'gtfs'
 OUT = 'data'
 MAX_DIRS = 6            # direction variants kept per route (by trips)
 MAX_POINTS = 600        # polyline points per direction
+PACKS = 1024            # route bundles under data/p/
 SIMPLIFY_M = 18.0       # Douglas-Peucker tolerance, metres
 
 
@@ -98,6 +99,15 @@ def trip_times(s):
         while t[k] < t[k - 1]:
             t[k] += 1440
     return t
+
+
+def pack_of(route_id):
+    """Deterministic bundle for a route, so a deep link needs no lookup.
+
+    Vercel's free plan refuses a deployment of more than 5,000 files and this
+    feed has 5,091 routes, so routes travel in bundles of about five. The page
+    computes the same number from the route id."""
+    return '%04x' % (sum(ord(c) for c in route_id) % PACKS)
 
 
 def mins(t):
@@ -222,6 +232,7 @@ def main():
 
     index = []
     sizes = []
+    packs = collections.defaultdict(dict)
     written_dirs = written_trips = written_stop_rows = 0
     dropped_far = 0
     no_poly = []
@@ -352,12 +363,7 @@ def main():
         if not out['dirs']:
             continue
         n += 1
-        shard = os.path.join(OUT, 'r', '%02x' % (sum(ord(c) for c in rid) % 64))
-        os.makedirs(shard, exist_ok=True)
-        blob = json.dumps(out, separators=(',', ':'))
-        with open(os.path.join(shard, rid + '.json'), 'w') as f:
-            f.write(blob)
-        sizes.append(len(blob))
+        packs[pack_of(rid)][rid] = out
         written_dirs += len(out['dirs'])
         written_trips += sum(len(v['trips']) for v in out['dirs'].values())
         written_stop_rows += sum(sum(len(t['stops']) for t in v['trips']) for v in out['dirs'].values())
@@ -367,6 +373,13 @@ def main():
         index.append([out['route']['short'], out['route']['long'], rid, trips_per_day,
                       out['route']['kind']])
 
+    os.makedirs(os.path.join(OUT, 'p'), exist_ok=True)
+    for pid, rs in packs.items():
+        blob = json.dumps({'routes': rs}, separators=(',', ':'))
+        with open(os.path.join(OUT, 'p', pid + '.json'), 'w') as f:
+            f.write(blob)
+        sizes.append(len(blob))
+
     index.sort(key=lambda r: (r[0].lower(), r[1].lower()))
     with open(os.path.join(OUT, 'index.json'), 'w') as f:
         json.dump({'feedVersion': feed_version, 'feed': 'reclaimchennai/apsrtc',
@@ -375,7 +388,7 @@ def main():
     manifest = {'feedVersion': feed_version, 'routes': len(index),
                 'dirs': written_dirs, 'trips': written_trips,
                 'stopRows': written_stop_rows, 'stopListRows': total_stop_rows,
-                'shapes': len(polys), 'maxDirs': MAX_DIRS,
+                'shapes': len(polys), 'maxDirs': MAX_DIRS, 'packs': len(packs),
                 'tripsDropped': dropped_trips,
                 'badStopOrder': bad_order, 'stopsOver5kmOffLine': off_far,
                 'stopsDroppedOffLine': dropped_far,

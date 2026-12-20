@@ -4,8 +4,8 @@ A bus tracker for Andhra Pradesh. Pick any APSRTC route — 5,091 of them — an
 watch the buses that are actually running come down the list of stops towards yours.
 
 - **Pick a route, then the page is about that route.** Search by number (`9083`) or
-  by two places (`Tirupati Vijayawada`). Each route's timetable is its own ~10 KB
-  file, fetched when you open it, so the page never downloads the state.
+  by two places (`Tirupati Vijayawada`). A route's timetable is fetched when you open
+  it, so the page never downloads the state.
 - **The main view is the route itself.** Every stop the bus calls at is a row down
   the page, in order, with its time on the right. The bus is drawn as a marker
   sitting on the line between the two stops it is currently between, so you can see
@@ -13,8 +13,8 @@ watch the buses that are actually running come down the list of stops towards yo
 - **Delays sit on the stops, not in a corner.** Each stop the bus has not reached
   yet carries its own expected time and, where it is running behind or ahead, a
   `+8 min` / `−5 min` against the printed time.
-- **Timetable first.** The whole schedule for the chosen route is one file, so the
-  page is useful with no signal and no crowd.
+- **Timetable first.** The whole schedule for the chosen route arrives in one small
+  fetch, so the page is useful with no signal and no crowd.
 - **Live layer on top.** Bus positions come from a live vehicle feed, refreshed every
   20 seconds. A tracked bus shows a **LIVE** tag, its registration, the distance to
   the next stop and how old its last fix is; a bus with no live position shows a
@@ -43,15 +43,19 @@ that corridor, which is why one number can appear on several routes with differe
 ## How the data is laid out
 
 ```
-data/index.json                 5,091 routes: number, name, id, trips a day, kind (93 KB gzipped)
-data/manifest.json              the counts above, for the build check
-data/r/<xx>/<route_id>.json     one route: stops, both directions, timetables, drawn line (~10 KB)
+data/index.json                5,091 routes: number, name, id, trips a day, kind (96 KB gzipped)
+data/manifest.json             the counts above, for the build check
+data/p/<xxxx>.json             1,009 bundles of about five routes: stops, both directions,
+                               timetables, drawn line (~50 KB, about 12 KB gzipped)
 ```
 
-`<xx>` is a two-hex-digit shard of the route id, so no directory holds more than a few
-hundred files. A route's file is fetched only when that route is opened, and
-`data/index.json` is fetched only when the search box is opened. Opening the page costs
-about 10 KB plus the live feed.
+A bundle's number is a pure function of the route id, so a deep link needs no lookup:
+the page computes the bundle, fetches it and picks the route out. One bundle is fetched
+only when a route in it is opened, and `data/index.json` only when the search box is
+opened. Opening the page costs about 12 KB plus the live feed.
+
+Routes travel in bundles rather than one file each because Vercel's free plan refuses a
+deployment of more than 5,000 files, and one file per route would be 5,091.
 
 Each route file keeps the shape the page reads: `route`, `feedVersion`, `dirs`. A
 direction carries its headsign, its ordered stops (with `along` = km from the start of
