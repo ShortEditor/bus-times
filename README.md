@@ -1,9 +1,11 @@
-# Bus times · one APSRTC route, live
+# Bus times · every APSRTC route, live
 
-A prototype bus tracker for Andhra Pradesh. One route, one page: pick a stop on
-**route 9083, Tirupati – Vijayawada**, and watch the buses that are actually running
-come down the list of stops towards it.
+A bus tracker for Andhra Pradesh. Pick any APSRTC route — 5,091 of them — and
+watch the buses that are actually running come down the list of stops towards yours.
 
+- **Pick a route, then the page is about that route.** Search by number (`9083`) or
+  by two places (`Tirupati Vijayawada`). Each route's timetable is its own ~10 KB
+  file, fetched when you open it, so the page never downloads the state.
 - **The main view is the route itself.** Every stop the bus calls at is a row down
   the page, in order, with its time on the right. The bus is drawn as a marker
   sitting on the line between the two stops it is currently between, so you can see
@@ -11,8 +13,8 @@ come down the list of stops towards it.
 - **Delays sit on the stops, not in a corner.** Each stop the bus has not reached
   yet carries its own expected time and, where it is running behind or ahead, a
   `+8 min` / `−5 min` against the printed time.
-- **Timetable first.** The whole schedule for the route is baked into `index.html`,
-  so the page is useful with no signal and no crowd.
+- **Timetable first.** The whole schedule for the chosen route is one file, so the
+  page is useful with no signal and no crowd.
 - **Live layer on top.** Bus positions come from a live vehicle feed, refreshed every
   20 seconds. A tracked bus shows a **LIVE** tag, its registration, the distance to
   the next stop and how old its last fix is; a bus with no live position shows a
@@ -22,17 +24,39 @@ come down the list of stops towards it.
   bus's position, labelled **RIDER-REPORTED**, until you tap off.
 - **The map is still there**, on the second tab, with every tracked bus on the route.
 
-## Why this route
+## What it covers
 
-Route 9083 runs Tirupati – Vijayawada through Renigunta, Srikalahasti, Nellore, Ongole
-and Guntur — about 420 km, 64 trips a day, and most trips list 10–21 intermediate
-stops. It is the corridor out of Tirupati that actually has buses running at any hour
-(long-distance services run overnight), and it is one of the busiest routes in the live
-feed: 15–17 tracked buses are on it at most times of day.
+| | In the GTFS feed | In this app |
+|---|---|---|
+| Routes | 5,095 | **5,091** |
+| Trips a day | 54,812 | **54,812** |
+| Stop-time rows | 615,001 | 613,338 |
+| Stops | 11,156 | 11,108 |
+| Directions | — | 8,749 |
+| Routes with a drawn line | — | 4,628 |
 
-Stops near Tirupati on this route: Tirupathi (the bus stand), Opp.Bliss Hotel,
-Auto Nagar-Tpt, Krishna Teja Colleges, Renigunta-Khader Basha Circle,
-Renigunta RTO Check Post.
+The four routes the feed lists with no trips at all are the only ones missing. Every
+trip in the feed is here. Routes are corridors as the feed defines them (every service
+between the same two termini); `route_short_name` is the most common service number on
+that corridor, which is why one number can appear on several routes with different ends.
+
+## How the data is laid out
+
+```
+data/index.json                 5,091 routes: number, name, id, trips a day, kind (93 KB gzipped)
+data/manifest.json              the counts above, for the build check
+data/r/<xx>/<route_id>.json     one route: stops, both directions, timetables, drawn line (~10 KB)
+```
+
+`<xx>` is a two-hex-digit shard of the route id, so no directory holds more than a few
+hundred files. A route's file is fetched only when that route is opened, and
+`data/index.json` is fetched only when the search box is opened. Opening the page costs
+about 10 KB plus the live feed.
+
+Each route file keeps the shape the page reads: `route`, `feedVersion`, `dirs`. A
+direction carries its headsign, its ordered stops (with `along` = km from the start of
+the line and `offKm` = how far the stop point sits off the line), the drawn line, and
+every trip in that direction with its stop sequence and minutes-past-midnight times.
 
 ## How the live part works
 
@@ -61,8 +85,8 @@ Renigunta RTO Check Post.
 
 ## Rider-reported buses
 
-Most APSRTC buses on this route never appear in the vehicle feed. For those, a rider
-who is on the bus can stand in for the tracker:
+Most APSRTC buses never appear in the vehicle feed. For those, a rider who is on the
+bus can stand in for the tracker:
 
 - Select the bus you are on (it is in the list at your stop before it leaves), tap
   **I'm on this bus**, and allow location. From then on your phone's position is that
@@ -80,17 +104,20 @@ The three levels of truth are always distinguishable: **LIVE** (the bus's own tr
 the feed does track always wins over a rider report for the same trip.
 
 How it travels with no server: the page publishes to a public MQTT broker
-(`broker.emqx.io`) over WebSocket, one retained message per ride. That means the
-position of a rider who is sharing is visible to anyone who subscribes to the topic,
-and anyone can publish to it. That is acceptable for a prototype and not for a
-commercial launch without a server of its own and an authenticated publisher.
+(`broker.emqx.io`) over WebSocket, one retained message per ride, under a topic tree
+per route. That means the position of a rider who is sharing is visible to anyone who
+subscribes to the topic, and anyone can publish to it. That is acceptable for a
+prototype and not for a commercial launch without a server of its own and an
+authenticated publisher.
 
 ## Data and attribution
 
 - **Timetable**: the APSRTC GTFS feed from `github.com/reclaimchennai/apsrtc`
   (`data/apsrtc-gtfs.zip`), feed version 202611111411, published under the
-  **Open Database License (ODbL)**. Routes, trips, stops, stop times and shapes are
-  used unmodified; `build_9083.py` extracts one route from it.
+  **Open Database License (ODbL 1.0)**. Routes, trips, stops, stop times and shapes are
+  used unmodified apart from the shaping described below. Attribution: *reclaim.city —
+  github.com/reclaimchennai/apsrtc*. Any reuse of `data/` must keep that attribution
+  and the ODbL share-alike terms.
 - **Live positions**: `maps.reclaim.city/apsrtc/rt/vehicle_positions.json`, a volunteer
   republication of APSRTC's own vehicle tracking, decoded to GTFS-Realtime. The source
   states **no licence** for this data. This is a prototype, so it is used here as-is,
@@ -99,40 +126,68 @@ commercial launch without a server of its own and an authenticated publisher.
 - Vehicle registration numbers shown on the map and in the list are as published
   in the live feed.
 
+## Building the timetable
+
+```
+curl -LO https://github.com/reclaimchennai/apsrtc/raw/main/data/apsrtc-gtfs.zip
+unzip data/apsrtc-gtfs.zip -d gtfs     # gtfs/ is not in this repo
+python3 build_all.py                   # gtfs/ -> data/
+python3 build.py                       # src_template.html -> index.html
+node test.cjs                          # checks every route file against the feed counts
+```
+
+`build_all.py` takes about a minute and caches the simplified route lines in
+`/tmp/polys.cache.json`; delete that file to rebuild them from the feed.
+
+Three shaping decisions worth knowing:
+
+- **Stop order comes from the timetable, not the drawn line.** Every trip contributes
+  "stop a comes before stop b" edges and a topological sort settles the order, breaking
+  ties and cycles by how far along the drawn line each stop sits. Ordering stops by
+  where they project onto the road put 6,109 trips out of order; normalising each stop's
+  position by trip length scrambled express against stopping services. 156 trips
+  (0.3%) still disagree, because the feed genuinely orders them differently.
+- **A stop point more than 25 km off its own line is dropped from that direction.**
+  That is a wrong coordinate, not a coarse road: route 9083 lists a second "Kavali"
+  400 km away. It removes 998 of 116,074 stop rows (0.9%); 93% of stop points sit
+  within 1 km of their line.
+- **A stop with no time is interpolated**, not dropped: GTFS leaves non-timepoint stops
+  blank. Dropping those trips lost 287 trips and 34 whole routes.
+- **Times that cross midnight are unwrapped** where the feed writes `00:10` instead of
+  `24:10`, so a trip's times only ever move forward.
+
 ## What this does not do
 
-- One route only. No other routes, no city-wide coverage.
+- **462 routes have no drawn line.** The community (Neo2308) part of the feed has no
+  shapes, so those routes show their stops and times and their map tab is empty.
+- **156 trips (0.3% of 54,812) list their stops in an order the drawn line does not
+  follow**, because the feed itself orders them differently. They still show times in
+  their own order; the marker on the map is the part that is approximate.
+- **4,774 stop points (4% of 116,074) sit more than 5 km off their own route line**, for
+  the same reason: village-level stop points on a road the line took differently. They
+  are plotted where the feed puts them.
+- **The live feed is 2.6 MB per poll** (398 KB gzipped) because it carries every bus in
+  the state and the page has to filter it in the browser. That is the app's biggest
+  data cost on mobile, and it is the next thing worth fixing.
+- One calendar (`daily`): the feed does not separate services that skip days, so a
+  Sunday timetable is not modelled.
 - No accounts, no logins, no server of its own. It is a static page.
-- No crowd or occupancy data. Nothing is reported by riders; the only live data is the
-  operator's own vehicle feed.
+- No crowd or occupancy data.
 - A stop only appears for trips whose timetable lists it. Express trips that the feed
   models with fewer stops will not show up at intermediate stops.
-- A few stop coordinates sit up to ~3 km off the drawn route line, because the feed's
-  stop points are village-level approximations. They are plotted where the data says.
 - The feed's own idea of a trip's progress is trusted over the drawn geometry: if a
   bus reports the next stop as Guntur while sitting at Chilakaluripet, the marker goes
   where the sequence says and the distance shown is the real one.
-- If the live feed stops updating, the page keeps showing the printed timetable.
 - A rider report is only as good as the phone sending it, and it is not authenticated.
 - To report a bus you have to select it first, so the bus must still be ahead of the
-  stop you have chosen. A rider who opens the page hours into the journey should pick a
-  stop ahead of them to find their bus.
+  stop you have chosen.
 
 ## Running it
 
-Open `index.html` in a browser, or serve the folder:
+Serve the folder, because the page fetches its route files:
 
 ```
 python3 -m http.server 8000
 ```
 
-## Rebuilding the data
-
-```
-unzip data/apsrtc-gtfs.zip -d gtfs     # not included in the repo, download it from the source above
-python3 build_9083.py                  # gtfs/ -> route9083.json
-python3 build.py                       # route9083.json + src_template.html -> index.html
-```
-
-`src_template.html` is the readable source of the page; `index.html` is the built,
-self-contained file (data inlined).
+A deep link works: `?route=9083-tirupathi-vijayawada`.

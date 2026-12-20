@@ -4,8 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#0f2a52" />
-<title>Bus 9083 · stop by stop, live</title>
-<meta name="description" content="Where the next APSRTC 9083 bus is between stops, with the times it will reach each stop between Tirupati and Vijayawada." />
+<title>APSRTC bus times · any route, stop by stop, live</title>
+<meta name="description" content="Pick any APSRTC route in Andhra Pradesh and see where the next bus is between stops, with the time it will reach each stop." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2a52'/%3E%3Crect x='7' y='9' width='18' height='12' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='11.5' cy='23' r='2' fill='%23fff'/%3E%3Ccircle cx='20.5' cy='23' r='2' fill='%23fff'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
@@ -229,27 +229,80 @@
     background:#0b6b3a;color:#fff;border-radius:5px;padding:2px 5px;font-size:10px;font-weight:700;
     white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35)
   }
+  /* search every route */
+  .searchbtn{
+    display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;
+    background:#173665;color:#fff;border:0;border-radius:10px;padding:9px 12px;
+    font:inherit;font-size:13.5px;text-align:left;cursor:pointer
+  }
+  .searchbtn .mag{opacity:.75;font-size:14px}
+  .searchbtn .hint{margin-left:auto;font-size:11.5px;color:#b9c8de}
+  .sheet{
+    position:fixed;inset:0;z-index:900;background:var(--bg);
+    display:flex;flex-direction:column;max-width:520px;margin:0 auto
+  }
+  .sheet[hidden]{display:none}
+  .sheetbar{
+    display:flex;gap:8px;align-items:center;padding:11px 14px;
+    background:var(--navy);position:sticky;top:0
+  }
+  .sheetbar input{
+    flex:1;min-width:0;font:inherit;font-size:15px;padding:10px 12px;border-radius:9px;
+    border:0;background:#fff;color:var(--ink);-webkit-appearance:none
+  }
+  .sheetbar input:focus{outline:2px solid #6f9bdc;outline-offset:1px}
+  .sheetbar button{
+    background:transparent;border:0;color:#dce6f5;font:inherit;font-size:13.5px;
+    padding:8px 4px;cursor:pointer;flex:none
+  }
+  .sheetmeta{font-size:12px;color:var(--muted);padding:9px 15px 4px}
+  .results{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 24px;flex:1}
+  .rrow{
+    display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;
+    background:var(--card);border:0;border-bottom:1px solid var(--line);
+    padding:11px 15px;font:inherit;color:var(--ink);cursor:pointer
+  }
+  .rrow:active{background:#eef2f8}
+  .rrow .rshort{
+    font-weight:700;font-size:13px;color:var(--navy);background:#e8eef8;
+    border-radius:6px;padding:3px 7px;flex:none;min-width:44px;text-align:center
+  }
+  .rrow .rlong{font-size:14px;line-height:1.3}
+  .rrow .rmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
+  .loaderr{margin:40px 16px;padding:14px;background:var(--card);border-radius:12px;font-size:14px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="headline">
-      <div class="badge" id="routeShort">9083</div>
+      <div class="badge" id="routeShort">—</div>
       <div>
-        <h1 id="routeLong">Tirupati – Vijayawada</h1>
-        <div class="sub">APSRTC · Tirupati district</div>
+        <h1 id="routeLong">Loading…</h1>
+        <div class="sub" id="routeSub">APSRTC · Andhra Pradesh</div>
       </div>
     </div>
-    <div class="segments" role="group" aria-label="Direction">
-      <button id="dirA" type="button" aria-pressed="true">Towards Vijayawada</button>
-      <button id="dirB" type="button" aria-pressed="false">Towards Tirupati</button>
-    </div>
+    <button id="searchBtn" class="searchbtn" type="button">
+      <span class="mag">&#9906;</span><span>Find a route</span>
+      <span class="hint" id="searchHint">every APSRTC route</span>
+    </button>
+    <div class="segments" id="dirTabs" role="group" aria-label="Direction"></div>
     <nav class="tabs" role="tablist" aria-label="View">
       <button id="tabLive" type="button" role="tab" aria-selected="true" aria-controls="paneLive">Live</button>
       <button id="tabMap" type="button" role="tab" aria-selected="false" aria-controls="paneMap">Map</button>
     </nav>
   </header>
+
+  <div class="sheet" id="searchSheet" hidden>
+    <div class="sheetbar">
+      <input id="searchInput" type="search" enterkeyhint="search" autocomplete="off"
+             autocorrect="off" autocapitalize="characters" spellcheck="false"
+             placeholder="Route number, or two places" aria-label="Search routes" />
+      <button id="searchClose" type="button">Close</button>
+    </div>
+    <div class="sheetmeta" id="searchMeta">Loading routes…</div>
+    <div class="results" id="searchResults"></div>
+  </div>
 
   <div class="riderbanner" id="riderBanner" hidden>
     <span class="dot amber"></span>
@@ -301,35 +354,48 @@
 
   <p class="foot">
     Times come from the Andhra Pradesh State Road Transport Corporation (APSRTC) timetable,
-    published as open data by reclaim.city (11 November 2026).
+    published as open data by reclaim.city (11 November 2026, Open Database Licence).
     Live positions come from a volunteer republication of APSRTC vehicle tracking, refreshed about
     every 20 seconds. Where the live feed has nothing for a bus, a rider on the bus can share its
     position; that is marked rider-reported and is not official. Otherwise the time shown is the
-    printed scheduled one. Prototype: one route only.
+    printed scheduled one. Prototype: one route at a time, loaded when you pick it.
   </p>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script id="routeData" type="application/json">__DATA__</script>
 <script>
 (function(){
   "use strict";
 
-  var DATA = JSON.parse(document.getElementById('routeData').textContent);
+  // The page carries no timetable of its own. It loads one route's file when you
+  // pick that route, so opening the page costs about 10 KB, not the whole state.
+  var DATA = null;
   var FEED = 'https://maps.reclaim.city/apsrtc/rt/vehicle_positions.json';
+  var INDEX_URL = 'data/index.json';
+  var DEFAULT_ROUTE = '9083-tirupathi-vijayawada';
+  var LAST_ROUTE_KEY = 'busTimes.route';
+
+  function routeShard(id){
+    var s = 0;
+    for (var i = 0; i < id.length; i++) s += id.charCodeAt(i);
+    var h = (s % 64).toString(16);
+    return h.length < 2 ? '0' + h : h;
+  }
+  function routeUrl(id){ return 'data/r/' + routeShard(id) + '/' + encodeURIComponent(id) + '.json'; }
   var POLL_MS = 20000;
   var STALE_FIX_MS = 12 * 60 * 1000;
   var IST = 5.5 * 3600 * 1000;
   var DEFAULT_SPEED_KPH = 38;
   var BROKER = 'wss://broker.emqx.io:8084/mqtt';
-  var TOPIC_ROOT = 'apsrtc/bus9083/report/v1';
+  // one topic tree per route, so two routes' directions never share a channel
+  function topicRoot(){ return 'apsrtc/bus-times/v1/' + (DATA ? DATA.route.routeId : 'none'); }
   var REPORT_TTL_MS = 180000;    // a rider report older than this is not shown
   var PUBLISH_MS = 12000;        // how often a rider's phone re-sends its position
 
   var state = {
-    dir: 'toVijayawada',
-    stopId: '14911',
+    dir: null,
+    stopId: null,
     live: [],
     lastSeen: {},
     feedAt: 0,
@@ -1145,7 +1211,7 @@
       var icon = L.divIcon({className: '', html: html, iconSize: [0, 0], iconAnchor: [0, 0]});
       var mk = L.marker([v.lat, v.lon], {icon: icon}).addTo(busLayer);
       mk.bindPopup('<b>' + (v.label || 'Bus') + '</b><br>' +
-        (v.dir === 'toVijayawada' ? 'Towards Vijayawada' : 'Towards Tirupati') + '<br>' +
+        (DATA.dirs[v.dir] ? 'Towards ' + DATA.dirs[v.dir].headsign : '') + '<br>' +
         'Seen ' + fmtAgo(now - v.fixTs));
     });
     Object.keys(state.reports).forEach(function(tripId){
@@ -1168,17 +1234,17 @@
      broker: one retained message per ride, cleared when they tap off and cleared
      by the broker's own will if their tab disappears. Positions are rounded and
      only sent while sharing is on. */
-  function reportTopic(dirKey, session){ return TOPIC_ROOT + '/' + dirKey + '/' + session; }
+  function reportTopic(dirKey, session){ return topicRoot() + '/' + dirKey + '/' + session; }
 
   function connectSubscriber(){
     if (state.sub || typeof mqtt === 'undefined') return;
     try {
       var c = mqtt.connect(BROKER, {
-        clientId: 'bus9083-view-' + Math.random().toString(16).slice(2, 10),
+        clientId: 'bus-times-view-' + Math.random().toString(16).slice(2, 10),
         clean: true, connectTimeout: 8000, reconnectPeriod: 30000
       });
       state.sub = c;
-      c.on('connect', function(){ try { c.subscribe(TOPIC_ROOT + '/+/+', {qos: 0}); } catch (e){} });
+      c.on('connect', function(){ try { c.subscribe(topicRoot() + '/+/+', {qos: 0}); } catch (e){} });
       c.on('message', function(topic, payload){ onReportMessage(payload); });
       c.on('error', function(){});
     } catch (e){ state.sub = null; }
@@ -1211,7 +1277,7 @@
     var offMsg = JSON.stringify({v: 1, tripId: r.tripId, dir: r.dir, off: true, ts: Date.now()});
     try {
       var c = mqtt.connect(BROKER, {
-        clientId: 'bus9083-ride-' + r.session,
+        clientId: 'bus-times-ride-' + r.session,
         clean: true, connectTimeout: 8000, reconnectPeriod: 20000,
         will: {topic: topic, payload: offMsg, qos: 0, retain: true}
       });
@@ -1340,8 +1406,10 @@
     if (state.dir === dir) return;
     var prev = stopById(state.stopId);
     state.dir = dir;
-    document.getElementById('dirA').setAttribute('aria-pressed', dir === 'toVijayawada' ? 'true' : 'false');
-    document.getElementById('dirB').setAttribute('aria-pressed', dir === 'toTirupati' ? 'true' : 'false');
+    var btns = document.querySelectorAll('#dirTabs button');
+    for (var b = 0; b < btns.length; b++){
+      btns[b].setAttribute('aria-pressed', btns[b].getAttribute('data-dir') === dir ? 'true' : 'false');
+    }
     var stops = dirData().stops;
     if (!stops.some(function(s){ return s.id === state.stopId; })){
       var byName = prev ? stops.filter(function(s){ return s.name === prev.name; })[0] : null;
@@ -1363,34 +1431,252 @@
     renderStops(); renderAll(Date.now(), true);
     if (state.tab === 'map') drawMap();
   }
-  document.getElementById('dirA').addEventListener('click', function(){ setDir('toVijayawada'); });
-  document.getElementById('dirB').addEventListener('click', function(){ setDir('toTirupati'); });
+  document.getElementById('dirTabs').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (b && b.getAttribute('data-dir')) setDir(b.getAttribute('data-dir'));
+  });
 
   function poll(){
-    if (document.hidden) return;
+    if (document.hidden || !DATA) return;
     fetch(FEED, {cache: 'no-store'})
       .then(function(r){ if (!r.ok) throw new Error('feed'); return r.json(); })
       .then(function(j){ ingestFeed(j); renderAll(Date.now()); drawBuses(); })
       .catch(function(){ state.feedError = true; renderAll(Date.now()); });
   }
 
-  document.getElementById('routeShort').textContent = DATA.route.short;
-  document.getElementById('routeLong').textContent = DATA.route.long;
+  /* ---------- which route ----------
+     The timetable for one route is about 10 KB and lives in its own file. Nothing
+     about the other 5,000 routes is loaded until you ask for them, and the search
+     index (about 100 KB compressed) is only fetched when the search box opens. */
 
-  renderStops();
-  renderAll(Date.now(), true);
-  poll();
-  setInterval(poll, POLL_MS);
-  setInterval(function(){ renderAll(Date.now()); }, 30000);
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) poll(); });
+  function buildDirTabs(){
+    var box = document.getElementById('dirTabs');
+    var keys = Object.keys(DATA.dirs);
+    box.textContent = '';
+    keys.forEach(function(k){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('data-dir', k);
+      b.setAttribute('aria-pressed', k === state.dir ? 'true' : 'false');
+      b.textContent = 'Towards ' + (DATA.dirs[k].headsign || k);
+      box.appendChild(b);
+    });
+    box.style.display = keys.length > 1 ? '' : 'none';
+  }
+
+  function mountRoute(d){
+    if (state.reporting) stopReporting(true);
+    DATA = d;
+    var keys = Object.keys(d.dirs);
+    var first = d.dirs[keys[0]];
+    state.dir = keys[0];
+    state.stopId = first && first.stops.length ? first.stops[0].id : null;
+    state.selTrip = null;
+    state.selKind = null;
+    state.live = [];
+    state.lastSeen = {};
+    state.reports = {};
+    document.getElementById('routeShort').textContent = d.route.short;
+    document.getElementById('routeLong').textContent = d.route.long;
+    document.getElementById('routeSub').textContent = 'APSRTC' + (d.route.kind ? ' · ' + d.route.kind : '');
+    document.title = d.route.short + ' · ' + d.route.long + ' · APSRTC bus times';
+    buildDirTabs();
+    renderStops();
+    renderAll(Date.now(), true);
+    if (map) drawMap();
+    try { localStorage.setItem(LAST_ROUTE_KEY, d.route.routeId); } catch (e){}
+    try { history.replaceState(null, '', '?route=' + encodeURIComponent(d.route.routeId)); } catch (e){}
+    if (state.sub){ try { state.sub.subscribe(topicRoot() + '/+/+', {qos: 0}); } catch (e){} }
+    poll();
+  }
+
+  function loadRoute(id){
+    return fetch(routeUrl(id)).then(function(r){
+      if (!r.ok) throw new Error('route file ' + r.status);
+      return r.json();
+    }).then(function(d){
+      if (!d || !d.route || !d.dirs) throw new Error('route file empty');
+      mountRoute(d);
+      return d;
+    });
+  }
+
+  /* ---------- search every route ---------- */
+
+  var INDEX = null, indexPromise = null, searchSeq = 0;
+  var STOPWORDS = {'to': 1, 'from': 1, 'towards': 1, 'via': 1, 'bus': 1, 'the': 1, 'and': 1};
+
+  function normText(s){
+    return (s || '').toLowerCase()
+      .replace(/[\u2013\u2014-]/g, ' ')
+      .replace(/[^a-z0-9 ]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function ensureIndex(){
+    if (indexPromise) return indexPromise;
+    indexPromise = fetch(INDEX_URL).then(function(r){
+      if (!r.ok) throw new Error('index ' + r.status);
+      return r.json();
+    }).then(function(j){
+      INDEX = j;
+      document.getElementById('searchHint').textContent = j.count.toLocaleString('en-IN') + ' routes';
+      return j;
+    });
+    return indexPromise;
+  }
+
+  function searchRoutes(q, limit){
+    var toks = normText(q).split(' ').filter(function(t){ return t && !STOPWORDS[t]; });
+    if (!toks.length || !INDEX) return {rows: [], total: 0};
+    var rows = INDEX.routes, hits = [];
+    for (var i = 0; i < rows.length; i++){
+      var r = rows[i];
+      var short = normText(r[0]), long = normText(r[1]);
+      var score = 0;
+      if (toks.length === 1){
+        var t = toks[0];
+        if (short === t) score = 100;
+        else if (short.indexOf(t) === 0) score = 80;
+        else if (short.indexOf(t) > 0) score = 40;
+        else if (long.indexOf(t) >= 0) score = 60;
+      } else {
+        var all = true;
+        for (var k = 0; k < toks.length; k++){
+          if (long.indexOf(toks[k]) < 0 && short.indexOf(toks[k]) < 0){ all = false; break; }
+        }
+        if (all) score = 90;
+      }
+      if (score) hits.push([score, r]);
+    }
+    hits.sort(function(a, b){
+      if (b[0] !== a[0]) return b[0] - a[0];
+      return b[1][3] - a[1][3];
+    });
+    return {rows: hits.slice(0, limit).map(function(x){ return x[1]; }), total: hits.length};
+  }
+
+  function renderResults(q){
+    var box = document.getElementById('searchResults');
+    var meta = document.getElementById('searchMeta');
+    box.textContent = '';
+    if (!INDEX){
+      meta.textContent = 'Loading routes…';
+      return;
+    }
+    if (!normText(q)){
+      meta.textContent = INDEX.count.toLocaleString('en-IN') + ' routes. Type a number like 9083, or two places like Tirupati Vijayawada.';
+      return;
+    }
+    var res = searchRoutes(q, 60);
+    if (!res.total){
+      meta.textContent = 'No route matches “' + q.trim() + '”. Try the route number, or a town it starts or ends at.';
+      return;
+    }
+    meta.textContent = res.total > res.rows.length
+      ? 'Showing ' + res.rows.length + ' of ' + res.total.toLocaleString('en-IN') + ' routes — add a place to narrow it'
+      : res.total + (res.total === 1 ? ' route' : ' routes');
+    var frag = document.createDocumentFragment();
+    res.rows.forEach(function(r){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'rrow';
+      b.setAttribute('data-route', r[2]);
+      var s = document.createElement('span');
+      s.className = 'rshort';
+      s.textContent = r[0];
+      var w = document.createElement('span');
+      var l = document.createElement('span');
+      l.className = 'rlong';
+      l.textContent = r[1];
+      var m = document.createElement('span');
+      m.className = 'rmeta';
+      m.textContent = r[3] + (r[3] === 1 ? ' trip a day' : ' trips a day') + (r[4] ? ' · ' + r[4] : '');
+      w.appendChild(l);
+      w.appendChild(document.createElement('br'));
+      w.appendChild(m);
+      b.appendChild(s);
+      b.appendChild(w);
+      frag.appendChild(b);
+    });
+    box.appendChild(frag);
+  }
+
+  function openSearch(){
+    document.getElementById('searchSheet').hidden = false;
+    document.body.style.overflow = 'hidden';
+    var input = document.getElementById('searchInput');
+    renderResults(input.value);
+    setTimeout(function(){ try { input.focus(); } catch (e){} }, 30);
+    ensureIndex().then(function(){ renderResults(input.value); }).catch(function(){
+      document.getElementById('searchMeta').textContent = 'Could not load the route list. Check your connection and open search again.';
+    });
+  }
+
+  function closeSearch(){
+    document.getElementById('searchSheet').hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  function chooseRoute(id){
+    var meta = document.getElementById('searchMeta');
+    meta.textContent = 'Opening ' + id + '…';
+    return loadRoute(id).then(function(d){
+      closeSearch();
+      return d;
+    }).catch(function(){
+      meta.textContent = 'That route did not load. Check your connection and try again.';
+    });
+  }
+
+  document.getElementById('searchBtn').addEventListener('click', openSearch);
+  document.getElementById('searchClose').addEventListener('click', closeSearch);
+  document.getElementById('searchInput').addEventListener('input', function(e){ renderResults(e.target.value); });
+  document.getElementById('searchInput').addEventListener('keydown', function(e){
+    if (e.key === 'Escape') closeSearch();
+  });
+  document.getElementById('searchResults').addEventListener('click', function(e){
+    var b = e.target.closest ? e.target.closest('button.rrow') : null;
+    if (b && b.getAttribute('data-route')) chooseRoute(b.getAttribute('data-route'));
+  });
+
+  /* ---------- start ---------- */
+
+  var liveStarted = false;
+  function startLive(){
+    if (liveStarted) return;
+    liveStarted = true;
+    poll();
+    setInterval(poll, POLL_MS);
+    setInterval(function(){ renderAll(Date.now()); }, 30000);
+    document.addEventListener('visibilitychange', function(){ if (!document.hidden) poll(); });
+    connectSubscriber();
+  }
+
+  function loadFailed(){
+    document.getElementById('routeLong').textContent = 'Could not load the timetable';
+    document.getElementById('routeSub').textContent = 'Check your connection and reload the page.';
+  }
 
   document.getElementById('boardBtn').addEventListener('click', startReporting);
   document.getElementById('stopShareBtn').addEventListener('click', function(){ stopReporting(false); });
   window.addEventListener('pagehide', function(){ if (state.reporting) stopReporting(true); });
-  connectSubscriber();
+
+  (function boot(){
+    var want = null;
+    try { want = new URLSearchParams(location.search).get('route'); } catch (e){}
+    if (!want){ try { want = localStorage.getItem(LAST_ROUTE_KEY); } catch (e){} }
+    if (!want) want = DEFAULT_ROUTE;
+    loadRoute(want).then(startLive).catch(function(){
+      if (want !== DEFAULT_ROUTE) return loadRoute(DEFAULT_ROUTE).then(startLive).catch(loadFailed);
+      loadFailed();
+    });
+  })();
 
   // exposed for the build check
-  window.__busApp = {state: state, buildJourney: buildJourney, renderAll: renderAll, DATA: DATA};
+  window.__busApp = {state: state, buildJourney: buildJourney, renderAll: renderAll,
+                     get DATA(){ return DATA; }, searchRoutes: function(q){ return searchRoutes(q, 60); }};
 })();
 </script>
 </body>

@@ -1,8 +1,12 @@
-import json, sys
+"""The page is the template; the timetable lives in data/ and is fetched per route.
 
-data_file = sys.argv[1] if len(sys.argv) > 1 else 'route9083.json'
+    python3 build_all.py    # gtfs/ -> data/
+    python3 build.py        # src_template.html -> index.html
+"""
+import os
+
 tpl = open('src_template.html').read()
-data = open(data_file).read()
-out = tpl.replace('__DATA__', data)
-open('index.html', 'w').write(out)
-print('built index.html', len(out), 'bytes from', data_file)
+if '__DATA__' in tpl:
+    raise SystemExit('src_template.html still has a __DATA__ placeholder')
+open('index.html', 'w').write(tpl)
+print('wrote index.html', len(tpl), 'bytes')

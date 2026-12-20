@@ -1,0 +1,19 @@
+{
+ "feedVersion": "202611111411",
+ "routes": 5091,
+ "dirs": 8749,
+ "trips": 54812,
+ "stopRows": 613338,
+ "stopListRows": 116074,
+ "shapes": 8271,
+ "maxDirs": 6,
+ "tripsDropped": 0,
+ "badStopOrder": 156,
+ "stopsOver5kmOffLine": 4774,
+ "stopsDroppedOffLine": 998,
+ "indexBytes": 465595,
+ "routeBytesMax": 118824,
+ "routeBytesMean": 9986,
+ "routeBytesTotal": 50838940,
+ "routesWithoutLine": 463
+}
