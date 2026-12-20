@@ -695,7 +695,7 @@
       if (c.kind === 'live'){
         var label = (c.v.label || 'Bus');
         var away = c.departed ? 'leaving now'
-          : c.stopsAway === 0 ? 'next stop'
+          : (c.stopsAway === 0 && typeof c.km === 'number') ? fmtKm(c.km) + ' away'
           : (c.stopsAway === 1 ? '1 stop away' : c.stopsAway + ' stops away');
         small.textContent = label + ' · ' + away;
       } else {
@@ -837,8 +837,10 @@
       if (stopsAway === -1){
         etaLine.textContent = 'Leaving ' + yourName + ' now · printed ' + fmtClock(y.printed);
       } else if (y.est){
-        etaLine.textContent = 'Due ' + fmtClock(y.time) + ' at ' + yourName + ' · ' +
-          (stopsAway <= 0 ? 'next stop' : (stopsAway === 1 ? '1 stop away' : stopsAway + ' stops away'));
+        var awayTxt = (stopsAway <= 0 && j.gap && j.gap.kmNext !== null)
+          ? fmtKm(j.gap.kmNext) + ' away'
+          : (stopsAway === 1 ? '1 stop away' : stopsAway + ' stops away');
+        etaLine.textContent = 'Due ' + fmtClock(y.time) + ' at ' + yourName + ' · ' + awayTxt;
       } else {
         etaLine.textContent = 'Printed time ' + fmtClock(y.printed) + ' at ' + yourName;
       }
