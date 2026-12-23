@@ -3,78 +3,89 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0f2a52" />
-<title>How the times are decided · APSRTC bus times</title>
+<meta name="theme-color" content="#f3ede1" />
+<title>Where a bus's position comes from · APSRTC bus times</title>
 <style>
   :root{
-    --bg:#f4f6f9; --card:#fff; --ink:#12171f; --muted:#5d6673; --line:#e3e7ee;
-    --navy:#0f2a52; --live:#0b6b3a; --live-soft:#e7f4ec; --rider:#9a5308; --rider-soft:#fdf3e2;
-    --sched:#6b7482; --sched-soft:#eef1f5;
+    --bg:#f3ede1; --card:#fffdf8; --ink:#17140f; --muted:#6d6353; --line:#ddd3bf;
+    --live:#1d6b3f; --live-soft:#eaf3ed; --live-line:#bcd6c6;
+    --rider:#a35b00; --rider-soft:#f9eedd; --rider-line:#e3cba4;
+    --sim:#3f4d68; --sim-soft:#e9edf5;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --serif:Georgia,"Times New Roman",serif;
   }
   *{box-sizing:border-box}
-  body{
-    margin:0;background:var(--bg);color:var(--ink);
-    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;
-  }
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
   .wrap{max-width:520px;margin:0 auto;padding:0 0 40px}
-  header{background:var(--navy);color:#fff;padding:14px 16px 16px;position:sticky;top:0;z-index:10}
-  header a{color:#c3cfe2;font-size:12.5px;font-weight:600;text-decoration:none}
-  header h1{font-size:19px;margin:10px 0 4px;font-weight:650}
-  header p{margin:0;font-size:12.5px;color:#c3cfe2;line-height:1.45}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 16px 0;padding:14px 15px}
-  .card h2{font-size:15px;margin:0 0 8px;font-weight:650}
-  .card p{font-size:13px;line-height:1.6;margin:0 0 10px;color:var(--ink)}
+  header{background:var(--bg);color:var(--ink);padding:14px 16px 16px;position:sticky;top:0;z-index:10;border-bottom:2px solid var(--ink)}
+  header a{color:var(--muted);font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;text-decoration:none;border-bottom:1px solid var(--line);padding-bottom:2px}
+  header h1{font-family:var(--serif);font-size:22px;margin:10px 0 5px;font-weight:700;line-height:1.2}
+  header p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:2px;margin:12px 16px 0;padding:14px 15px}
+  .card h2{font-family:var(--serif);font-size:15px;margin:0 0 9px;font-weight:700}
+  .card p{font-size:13px;line-height:1.65;margin:0 0 10px;color:var(--ink)}
   .card p:last-child{margin-bottom:0}
   .card p.muted{color:var(--muted);font-size:12.5px}
-  ol,ul{margin:0;padding-left:20px}
-  li{font-size:13px;line-height:1.6;margin-bottom:9px}
+  ol,ul{margin:0;padding-left:19px}
+  li{font-size:13px;line-height:1.65;margin-bottom:10px}
   li:last-child{margin-bottom:0}
-  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;background:#f0f3f8;border-radius:4px;padding:1px 4px}
+  b{font-weight:650}
+  code{font-family:var(--mono);font-size:11.5px;background:#f3ede1;border:1px solid var(--line);border-radius:2px;padding:1px 4px}
   .tag{
-    display:inline-block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
-    padding:2px 6px;border-radius:4px;vertical-align:1px
+    display:inline-block;font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    padding:3px 5px;border-radius:1px;border:1px solid transparent;vertical-align:1px
   }
-  .tag.live{background:var(--live-soft);color:var(--live)}
-  .tag.rider{background:var(--rider-soft);color:var(--rider)}
-  .tag.sched{background:var(--sched-soft);color:var(--sched)}
-  .foot{padding:16px 16px 0;font-size:11.5px;color:var(--muted);line-height:1.6}
-  .foot a{color:var(--navy)}
+  .tag.live{background:var(--live-soft);color:var(--live);border-color:var(--live-line)}
+  .tag.rider{background:var(--rider-soft);color:var(--rider);border-color:var(--rider-line)}
+  .tag.est{background:var(--sim-soft);color:var(--sim);border-color:#c3cbdb}
+  .src{display:grid;grid-template-columns:26px 1fr;gap:10px;align-items:start;padding:9px 0;border-top:1px dotted #e2d9c6}
+  .src:first-of-type{border-top:0;padding-top:0}
+  .src .n{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--muted);padding-top:2px}
+  .src .t{font-size:13px;line-height:1.6}
+  .foot{padding:16px 16px 0;font-size:11.5px;color:var(--muted);line-height:1.65}
+  .foot a{color:var(--ink)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <a href="./">&larr; Back to the buses</a>
-    <h1>How the times are decided</h1>
-    <p>Three things can say where a bus is. Here is how they are weighed, and what you are looking at when they disagree.</p>
+    <h1>Where a bus's position comes from</h1>
+    <p>Three things can say where a bus is. They are tried in a fixed order, and every reading on the screen says which one produced it.</p>
   </header>
 
   <div class="card">
-    <h2>The three sources</h2>
-    <p><span class="tag live">Live</span> The bus's own GPS, through the operator's vehicle feed. Some buses report; many never do.</p>
-    <p><span class="tag rider">Rider</span> A passenger on the bus, sharing their phone's position. This is how a bus with a dead tracking unit still becomes visible.</p>
-    <p><span class="tag sched">Scheduled</span> The printed APSRTC timetable. It says what should run and when. It knows nothing about today.</p>
+    <h2>The order, first to last</h2>
+    <div class="src"><div class="n">1</div><div class="t"><span class="tag live">Live</span> <b>APSRTC's own vehicle feed</b>, when it is actually reporting that bus. Nothing below this tier overrides it.</div></div>
+    <div class="src"><div class="n">2</div><div class="t"><span class="tag rider">Rider</span> <b>A passenger on the bus</b>, sharing their phone's position. Used when the feed has nothing for that bus.</div></div>
+    <div class="src"><div class="n">3</div><div class="t"><span class="tag est">Estimate</span> <b>The printed timetable</b>, with the bus placed between its two scheduled stops for the current time. The last resort, and always labelled as an estimate.</div></div>
   </div>
 
   <div class="card">
     <h2>The rules, in the order they are applied</h2>
     <ol>
-      <li><b>The timetable is the base layer.</b> It decides which trips exist. A rider report is only ever attached to a trip the timetable already lists, so a report can never invent a bus that is not scheduled. If nothing is scheduled between two places, the app says so instead of inventing a connection.</li>
-      <li><b>A live position under 60 seconds old sets the times on its own.</b> Nothing else gets a say: that is the bus, right now.</li>
-      <li><b>Older than a minute, a live position cannot stand alone.</b> It becomes an estimate that carries its own age (<span class="tag live">Live 6m</span>), it loses to anything fresher, and the printed time stays visible beside it.</li>
-      <li><b>A rider report beats the timetable</b> for late or gone. It cannot create a trip, but it can say the bus you were waiting for has already passed.</li>
-      <li><b>A rider who stops sending stops counting.</b> The phone sends every 30 seconds, so 90 seconds of silence means they are no longer contributing. Inside ten minutes their report is still evidence that the bus was there, but it no longer sets the times.</li>
-      <li><b>When sources disagree, freshness decides first, then rank.</b> A fresh live position beats a rider report, and a rider report beats the timetable. A fresh rider report beats a live position that is ten minutes old.</li>
-      <li><b>Two riders beat one.</b> Two independent reports inside ten minutes confirm each other, and their positions are combined. Two riders kilometres apart are not describing one bus, so the freshest one is used and the card says so.</li>
-      <li><b>Every time on the screen says where it came from.</b> Live, two riders, one rider, or printed. There is no fourth kind of time.</li>
+      <li><b>The timetable decides which buses exist.</b> No report and no estimate can invent a trip that the timetable does not list. If nothing is scheduled between two places, the app says so instead of inventing a connection.</li>
+      <li><b>A live position under a minute old sets the times on its own.</b> That is the bus, right now.</li>
+      <li><b>A live position up to half an hour old still counts as the feed reporting the bus</b>, but it cannot stand alone. It becomes an estimate that carries its own age (<span class="tag live">Live 11m</span>), it loses to anything fresher, and the printed time stays visible beside it. Past half an hour the fix is dropped.</li>
+      <li><b>A rider beats the timetable</b> for late or gone. A rider who stops sending stops counting: the phone sends every 30 seconds, so 90 seconds of silence means they are no longer contributing, and after ten minutes the report is gone.</li>
+      <li><b>When the feed and a rider disagree, freshness decides first, then rank.</b> A fresh live position beats a rider report; a fresh rider report beats a live position that is ten minutes old.</li>
+      <li><b>Two riders beat one.</b> Two independent reports inside ten minutes confirm each other and their positions are combined. Two riders kilometres apart are not describing one bus, so the freshest one is used and the card says so.</li>
+      <li><b>With neither, the bus is placed by the timetable.</b> It sits between the stop it should have left and the one it should reach next, in proportion to the time between those two printed times. It moves as the clock moves, and it is drawn with a dashed marker and labelled <span class="tag est">Estimate</span> so it can never be mistaken for a sighting.</li>
+      <li><b>The estimate degrades honestly.</b> Before a trip's first departure, and after its last arrival, no bus is drawn at all: the app says the service has not started or has finished for the day, with the time it next leaves or last arrived.</li>
+      <li><b>A lower tier never masks a higher one.</b> The moment a bus starts reporting, its timetable estimate disappears; the moment a rider comes aboard a bus with no feed, the estimate gives way to the rider.</li>
     </ol>
   </div>
 
   <div class="card">
-    <h2>Why rule 2 says a minute, and why you will rarely see a green tag</h2>
-    <p>The rule is that a live position under a minute old sets the times on its own. That is the standard the app holds itself to. But APSRTC's feed is not that fresh: across the 3,814 buses reporting in the state at one moment, the median position was <b>5 minutes 44 seconds</b> old, and not one was under a minute.</p>
-    <p>So on real data almost every live position lands in the estimate tier: marked <span class="tag live">Live 6m</span>, with the printed time shown next to it, and beaten by any rider who is sharing. That is the honest answer. Treating a six-minute-old position as if it were live would be the dishonest one.</p>
-    <p class="muted">The rule as written would leave the whole state with no live times at all, so the app keeps the estimate tier instead of discarding the position. If the operator's feed gets faster, the green tag comes back on its own: nothing else has to change.</p>
+    <h2>Why the estimate exists</h2>
+    <p>Most City and Palle Velugu buses never appear in the feed, because the GPS in the ticketing machine is switched off to save battery. For those buses the choice is between showing nothing, parking them at a terminus, or placing them where the timetable says they should be and saying so. This app does the third, and labels it.</p>
+    <p class="muted">An estimate assumes the bus left on time and is running to schedule. On a route where it is forty minutes late, the estimate will be forty minutes optimistic. That is exactly why it is never shown as live, and why the printed time is always beside it.</p>
+  </div>
+
+  <div class="card">
+    <h2>How fresh the feed actually is</h2>
+    <p>At one check tonight, of the <b>3,164 buses</b> in the state feed, the median position was <b>11 minutes</b> old and not one was under a minute. That is the operator's refresh rate, not something the app can fix.</p>
+    <p>So in practice most tracked buses show <span class="tag live">Live 11m</span>: their own position, carrying its age, with the printed time beside it. Treating an eleven-minute-old position as if it were live would be the dishonest choice; dropping it and falling back to the timetable would throw away real information. The app does neither.</p>
   </div>
 
   <div class="card">
@@ -87,10 +98,10 @@
   <div class="card">
     <h2>What this cannot do</h2>
     <ul>
-      <li>It cannot see a bus that neither reports nor carries a rider who is sharing. Those show printed times and nothing else.</li>
+      <li>It cannot see a bus that neither reports nor carries a rider who is sharing. Those show a timetable estimate and nothing better.</li>
       <li>It cannot promise the bus will come. It reports the timetable and what it can see.</li>
-      <li>A position six minutes old is six minutes of driving the bus has already done. The estimate is therefore a little pessimistic, which is why the printed time stays on the card.</li>
-      <li>Routes with no drawn line in the feed show stops and times but no map.</li>
+      <li>An estimate is a guess from the timetable, not a sighting: it cannot know about a breakdown, a diversion or a bus that never left the depot.</li>
+      <li>Routes with no drawn line in the feed show stops and times but no map line.</li>
       <li>Some community-feed trips time a long run faster than a bus can go; the app refuses to offer those legs as a connection.</li>
     </ul>
   </div>

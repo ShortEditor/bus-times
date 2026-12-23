@@ -14,10 +14,11 @@
  *  2. A live position under 60 seconds old sets the times on its own. Older than
  *     that it cannot stand alone: it becomes an estimate that carries its own
  *     age, it loses to any fresher source, and the printed time stays beside it.
- *     (APSRTC's feed reports about every six minutes, so on this data nearly
- *     every live position is an estimate. A minute-old fix is the exception,
- *     not the rule; refusing every fix older than a minute would leave the whole
- *     state with no live times at all.)
+ *     (APSRTC's feed refreshes a bus every ten minutes or so, so on this data
+ *     nearly every live position is an estimate. A minute-old fix is the
+ *     exception, not the rule; refusing every fix older than a minute would
+ *     leave the whole state with no live times at all. Past half an hour a fix
+ *     is dropped and the bus falls to the rider layer, then the timetable.)
  *  3. A rider report beats the timetable for late or gone. A rider's phone sends
  *     every 30 seconds, so 90 seconds of silence means they have stopped
  *     contributing; inside ten minutes their report is still evidence that the
@@ -41,7 +42,7 @@
 
   var RULES = {
     LIVE_FRESH_MS: 60 * 1000,        // under a minute: sets the times on its own
-    LIVE_HINT_MS: 12 * 60 * 1000,    // up to twelve: an estimate carrying its age
+    LIVE_HINT_MS: 30 * 60 * 1000,    // up to half an hour: an estimate carrying its age
     RIDER_ALIVE_MS: 90 * 1000,       // three missed sends at 30 s
     RIDER_RECENT_MS: 10 * 60 * 1000, // still evidence, but no longer a position
     RIDER_DISAGREE_KM: 3

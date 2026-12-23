@@ -3,19 +3,25 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0f2a52" />
+<meta name="theme-color" content="#f3ede1" />
 <title>APSRTC bus times · any route, stop by stop, live</title>
 <meta name="description" content="Find an APSRTC bus from one place to another anywhere in Andhra Pradesh, and see where the next one is: tracked, reported by a rider, or printed in the timetable." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230f2a52'/%3E%3Crect x='7' y='9' width='18' height='12' rx='2.5' fill='%23fff'/%3E%3Ccircle cx='11.5' cy='23' r='2' fill='%23fff'/%3E%3Ccircle cx='20.5' cy='23' r='2' fill='%23fff'/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   :root{
-    --bg:#f4f6f9; --card:#ffffff; --ink:#12171f; --muted:#5d6673;
-    --line:#e3e7ee; --navy:#0f2a52; --live:#0b6b3a; --live-soft:#e7f4ec;
-    --sched:#6b7482; --sched-soft:#eef1f5;
-    --late:#b3261e; --late-soft:#fdecea; --early:#0b6b3a;
-    --rider:#9a5308; --rider-soft:#fdf3e2; --rider-line:#e8d3ae;
-    --rail:#dde3ec; --rail-done:#a8bcd6;
+    /* the palette of a bus stand: printed paper, ink, one signal red */
+    --bg:#f3ede1; --card:#fffdf8; --ink:#17140f; --muted:#6d6353;
+    --line:#ddd3bf; --rule:#d9cfba;
+    --navy:#17140f;            /* kept as the name the markup already uses */
+    --live:#1d6b3f; --live-soft:#eaf3ed; --live-line:#bcd6c6;
+    --sched:#6d6353; --sched-soft:#efe8d9;
+    --late:#b3261e; --late-soft:#f8e7e4; --early:#1d6b3f;
+    --rider:#a35b00; --rider-soft:#f9eedd; --rider-line:#e3cba4;
+    --sim:#3f4d68; --sim-soft:#e9edf5;
+    --rail:#ddd3bf; --rail-done:#c9bfa9;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+    --serif:Georgia,"Times New Roman",serif;
   }
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
@@ -26,146 +32,155 @@
   }
   .wrap{max-width:520px;margin:0 auto;padding-bottom:26px}
   header{
-    background:var(--navy); color:#fff; padding:10px 16px 0;
+    background:var(--bg); color:var(--ink); padding:10px 16px 0;
     position:sticky; top:0; z-index:600;
+    border-bottom:2px solid var(--ink);
   }
-  .topbar{display:flex;align-items:center;gap:8px;padding-bottom:2px}
-  .brand{font-size:12.5px;font-weight:650;color:#dce6f5;letter-spacing:.01em;display:flex;align-items:center;gap:6px}
-  .brand .bbadge{background:#fff;color:var(--navy);border-radius:6px;padding:4px 6px;font-size:11.5px;font-weight:700;line-height:1}
+  .topbar{display:flex;align-items:center;gap:8px;padding-bottom:6px}
+  .brand{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);display:flex;align-items:center;gap:7px}
+  .brand .bbadge{background:var(--late);color:#fff;border-radius:2px;padding:4px 5px;font-size:10px;font-weight:700;line-height:1;letter-spacing:.08em}
   .aboutlink{
-    margin-left:auto;color:#c3cfe2;font-size:11.5px;font-weight:600;text-decoration:none;
-    border:1px solid #2c4a7d;border-radius:7px;padding:5px 8px;white-space:nowrap
+    margin-left:auto;color:var(--muted);font-family:var(--mono);font-size:9.5px;font-weight:600;letter-spacing:.12em;
+    text-transform:uppercase;text-decoration:none;border-bottom:1px solid var(--line);padding:2px 0
   }
-  .aboutlink:hover{background:#173665;color:#fff}
+  .aboutlink:hover{color:var(--ink);border-color:var(--ink)}
   .backbtn{
-    border:0;background:#173665;color:#fff;font:inherit;font-size:11.5px;font-weight:650;
-    border-radius:7px;padding:6px 9px;cursor:pointer;flex:none
+    border:1px solid var(--ink);background:transparent;color:var(--ink);font:inherit;font-family:var(--mono);
+    font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+    border-radius:2px;padding:6px 8px;cursor:pointer;flex:none
   }
-  .headline{display:flex;gap:11px;align-items:center;margin-top:9px}
+  .headline{display:flex;gap:0;align-items:stretch;margin-top:12px;border:2px solid var(--ink);background:var(--card)}
   .badge{
-    background:#fff;color:var(--navy);font-weight:700;font-size:15px;
-    border-radius:8px;padding:6px 9px;line-height:1;letter-spacing:.02em;flex:none;
+    background:var(--ink);color:var(--bg);font-family:var(--mono);font-weight:700;font-size:20px;
+    padding:9px 11px;line-height:1;letter-spacing:.04em;flex:none;display:flex;align-items:center
   }
-  h1{font-size:16px;line-height:1.25;margin:0;font-weight:650}
-  .sub{font-size:11.5px;color:#c3cfe2;margin-top:3px}
-  #homeHead h1{font-size:19px;margin-top:12px}
-  #homeHead .sub{font-size:12.5px;line-height:1.45;margin-bottom:12px}
-  .segments{display:flex;gap:5px;margin-top:10px;background:#173665;padding:4px;border-radius:10px}
+  .headline > div:last-child{padding:7px 11px;min-width:0}
+  h1{font-family:var(--serif);font-size:16px;line-height:1.22;margin:0;font-weight:700}
+  .sub{font-family:var(--mono);font-size:9.5px;color:var(--muted);margin-top:3px;letter-spacing:.08em;text-transform:uppercase}
+  #homeHead h1{font-family:var(--serif);font-size:27px;margin-top:12px;line-height:1.1}
+  #homeHead .sub{font-family:system-ui,sans-serif;font-size:12.5px;line-height:1.5;margin:6px 0 12px;text-transform:none;letter-spacing:0;color:var(--muted)}
+  .segments{display:flex;gap:0;margin-top:12px;background:transparent;padding:0;border-top:1px solid var(--line)}
   .segments button{
-    flex:1;border:0;background:transparent;color:#c3cfe2;font:inherit;font-size:12.5px;
-    padding:9px 4px;border-radius:7px;font-weight:600;cursor:pointer;
+    flex:1;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:inherit;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+    padding:9px 4px;font-weight:600;cursor:pointer;
   }
-  .segments button[aria-pressed="true"]{background:#fff;color:var(--navy)}
-  .tabs{display:flex;margin-top:8px}
+  .segments button[aria-pressed="true"]{background:transparent;color:var(--ink);border-bottom-color:var(--late)}
+  .tabs{display:flex;margin-top:2px}
   .tabs button{
-    flex:1;border:0;background:transparent;color:#a9bad4;font:inherit;font-size:13px;
-    font-weight:650;padding:9px 4px 8px;border-bottom:2.5px solid transparent;cursor:pointer;
+    flex:1;border:0;background:transparent;color:var(--muted);font:inherit;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;
+    font-weight:600;padding:9px 4px 8px;border-bottom:2.5px solid transparent;cursor:pointer;
   }
-  .tabs button[aria-selected="true"]{color:#fff;border-bottom-color:#fff}
+  .tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
 
   /* ---- from and to ---- */
-  .ftcard{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 16px 0;padding:13px 14px 14px}
-  .ftlabel{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+  .ftcard{background:var(--card);border:1px solid var(--line);border-radius:2px;margin:14px 16px 0;padding:13px 14px 14px}
+  .ftlabel{font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
   .ftfield{position:relative;margin-bottom:10px}
   .ftinput{
-    width:100%;font:inherit;font-size:15px;padding:11px 12px;border-radius:10px;
-    border:1px solid var(--line);background:#fbfcfe;color:var(--ink);-webkit-appearance:none
+    width:100%;font:inherit;font-size:15px;padding:11px 12px;border-radius:2px;
+    border:1px solid var(--rule);background:#fffdf8;color:var(--ink);-webkit-appearance:none
   }
-  .ftinput:focus{outline:2px solid #6f9bdc;outline-offset:1px;background:#fff}
+  .ftinput:focus{outline:2px solid var(--ink);outline-offset:1px;background:#fff}
   .ftinput[aria-invalid="true"]{border-color:#d9a19c;background:#fdf7f6}
   .sug{position:relative}
   .suglist{
-    position:absolute;left:0;right:0;top:2px;z-index:40;background:#fff;border:1px solid var(--line);
-    border-radius:10px;box-shadow:0 8px 22px rgba(15,42,82,.14);overflow:hidden
+    position:absolute;left:0;right:0;top:2px;z-index:40;background:#fffdf8;border:1px solid var(--ink);
+    border-radius:2px;box-shadow:0 8px 22px rgba(23,20,15,.14);overflow:hidden
   }
   .suglist[hidden]{display:none}
   .sugrow{
-    display:block;width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--line);
+    display:block;width:100%;text-align:left;background:#fffdf8;border:0;border-bottom:1px solid var(--line);
     padding:10px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer
   }
   .sugrow:last-child{border-bottom:0}
-  .sugrow:hover,.sugrow:active{background:#eef2f8}
+  .sugrow:hover,.sugrow:active{background:#f3ede1}
   .sugrow .sm{font-size:11px;color:var(--muted);margin-left:6px}
   .ftgo{
-    width:100%;border:0;border-radius:10px;background:var(--navy);color:#fff;font:inherit;
-    font-size:14.5px;font-weight:650;padding:12px;cursor:pointer;margin-top:2px
+    width:100%;border:1px solid var(--ink);border-radius:2px;background:var(--ink);color:var(--bg);font:inherit;
+    font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    padding:12px;cursor:pointer;margin-top:2px
   }
-  .ftgo:disabled{background:#9aa8bd;cursor:default}
+  .ftgo:disabled{background:#b9b0a0;border-color:#b9b0a0;cursor:default}
   .ftswap{
     position:absolute;right:10px;top:50%;transform:translateY(-50%);
-    border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 7px;font-size:12px;
+    border:1px solid var(--rule);background:#fffdf8;border-radius:2px;padding:5px 7px;font-size:12px;
     color:var(--muted);cursor:pointer;line-height:1
   }
   .ftmeta{padding:12px 16px 2px;font-size:12px;color:var(--muted);line-height:1.5}
   .ftrow{
     display:block;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);
-    border-radius:13px;margin:10px 16px 0;padding:11px 13px 12px;font:inherit;color:var(--ink);
+    border-radius:2px;margin:10px 16px 0;padding:11px 13px 12px;font:inherit;color:var(--ink);
     cursor:pointer;width:calc(100% - 32px)
   }
-  .ftrow:active{background:#f6f8fc}
+  .ftrow:active{background:#f7f2e6}
   .fttop{display:flex;align-items:center;gap:8px}
   .ftshort{
-    font-weight:700;font-size:12.5px;color:var(--navy);background:#e8eef8;
-    border-radius:6px;padding:3px 7px;flex:none
+    font-family:var(--mono);font-weight:700;font-size:11.5px;color:var(--bg);background:var(--ink);
+    border-radius:2px;padding:3px 7px;flex:none;letter-spacing:.05em
   }
-  .ftwhen{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
-  .ftdest{font-size:13.5px;line-height:1.3;margin-top:6px;font-weight:600}
-  .ftdest .arrow{color:var(--muted);font-weight:500;padding:0 3px}
+  .ftwhen{font-family:var(--mono);font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto;white-space:nowrap}
+  .ftdest{font-family:var(--serif);font-size:14.5px;line-height:1.3;margin-top:6px;font-weight:700}
+  .ftdest .arrow{color:var(--muted);font-weight:400;padding:0 3px}
   .ftline{font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.5}
   .ftline b{color:var(--ink);font-weight:600}
   .srclabel{
-    display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
-    padding:2px 5px;border-radius:4px;vertical-align:1px
+    display:inline-block;font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    padding:2px 4px;border-radius:1px;vertical-align:1px;border:1px solid transparent
   }
-  .srclabel.live{background:var(--live-soft);color:var(--live)}
-  .srclabel.rider{background:var(--rider-soft);color:var(--rider)}
-  .srclabel.sched{background:var(--sched-soft);color:var(--sched)}
-  .srclabel.hint{background:var(--late-soft);color:var(--late)}
-  .srclabel.est{background:#fdf6e7;color:#8a5a00}
+  .srclabel.live{background:var(--live-soft);color:var(--live);border-color:var(--live-line)}
+  .srclabel.rider{background:var(--rider-soft);color:var(--rider);border-color:var(--rider-line)}
+  .srclabel.sched{background:transparent;color:var(--muted);border-color:var(--rule)}
+  .srclabel.hint{background:var(--late-soft);color:var(--late);border-color:#e0b8b3}
+  .srclabel.est{background:var(--sim-soft);color:var(--sim);border-color:#c3cbdb}
   .morebtn{
-    display:block;width:calc(100% - 32px);margin:12px 16px 0;padding:11px;border-radius:11px;
-    border:1px dashed #c2ccdb;background:transparent;color:var(--navy);font:inherit;font-size:13px;
-    font-weight:650;cursor:pointer
+    display:block;width:calc(100% - 32px);margin:12px 16px 0;padding:11px;border-radius:2px;
+    border:1px dashed #b9ad96;background:transparent;color:var(--ink);font:inherit;font-family:var(--mono);
+    font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;cursor:pointer
   }
-  .ftempty{background:var(--card);border:1px solid var(--line);border-radius:13px;margin:10px 16px 0;padding:14px}
-  .ftempty h3{margin:0 0 6px;font-size:14px}
+  .ftempty{background:var(--card);border:1px solid var(--line);border-radius:2px;margin:10px 16px 0;padding:14px}
+  .ftempty h3{margin:0 0 6px;font-size:14px;font-family:var(--serif)}
   .ftempty p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55}
   .ftempty p + p{margin-top:8px}
 
   .stops{
-    display:flex;gap:7px;overflow-x:auto;padding:10px 16px 2px;
+    display:flex;gap:6px;overflow-x:auto;padding:10px 16px 8px;
     scrollbar-width:none;-webkit-overflow-scrolling:touch;
   }
   .stops::-webkit-scrollbar{display:none}
   .stopchip{
-    flex:none;border:1px solid var(--line);background:#fff;color:var(--ink);
-    font:inherit;font-size:12.5px;padding:7px 12px;border-radius:999px;cursor:pointer;white-space:nowrap;
+    flex:none;border:1px solid var(--rule);background:var(--card);color:var(--ink);
+    font:inherit;font-size:12px;padding:6px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;
   }
-  .stopchip[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+  .stopchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
 
-  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:12px 16px 0;overflow:hidden}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:2px;margin:12px 16px 0;overflow:hidden}
   .card-head{padding:13px 15px 11px;border-bottom:1px solid var(--line)}
-  .card-head h2{font-size:15px;margin:0;font-weight:650}
+  .card-head h2{font-family:var(--serif);font-size:15px;margin:0;font-weight:700}
   .card-head p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
 
   .status{
     display:flex;align-items:center;gap:9px;margin:10px 16px 0;padding:9px 12px;font-size:11.5px;
-    background:var(--live-soft);color:#0a4f2c;border:1px solid #cfe6da;border-radius:12px;line-height:1.4;
+    background:var(--live-soft);color:#0d4a2b;border:1px solid var(--live-line);border-left:3px solid var(--live);
+    border-radius:2px;line-height:1.45;
   }
-  .status.off{background:#fdf6e7;color:#6d4a00;border-color:#f0e2bf}
+  .status.off{background:#fbf6ea;color:#5c4a22;border-color:#e6d9bd;border-left-color:var(--late)}
   .status[hidden]{display:none}
-  .dot{width:8px;height:8px;border-radius:50%;background:var(--live);flex:none}
-  .dot.grey{background:#a7b0bc}
-  .dot.pulse{box-shadow:0 0 0 0 rgba(11,107,58,.5);animation:pulse 2s infinite}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--live);flex:none}
+  .dot.grey{background:#b3a992}
+  .dot.amber{background:var(--rider)}
+  .dot.slate{background:var(--sim)}
+  .dot.pulse{box-shadow:0 0 0 0 rgba(29,107,63,.45);animation:pulse 2s infinite}
   @keyframes pulse{
-    0%{box-shadow:0 0 0 0 rgba(11,107,58,.45)}
-    70%{box-shadow:0 0 0 9px rgba(11,107,58,0)}
-    100%{box-shadow:0 0 0 0 rgba(11,107,58,0)}
+    0%{box-shadow:0 0 0 0 rgba(29,107,63,.4)}
+    70%{box-shadow:0 0 0 8px rgba(29,107,63,0)}
+    100%{box-shadow:0 0 0 0 rgba(29,107,63,0)}
   }
 
   /* ---- bus picker ---- */
   .pickerlabel{
-    padding:12px 16px 0;font-size:11px;font-weight:700;letter-spacing:.06em;
+    padding:12px 16px 0;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.16em;
     text-transform:uppercase;color:var(--muted);
   }
   .picker{
@@ -175,33 +190,38 @@
   .picker::-webkit-scrollbar{display:none}
   .buschip{
     flex:none;text-align:left;font:inherit;cursor:pointer;
-    background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 11px 9px;
-    min-width:100px;color:var(--ink);
+    background:var(--card);border:1px solid var(--rule);border-radius:2px;padding:8px 11px 9px;
+    min-width:104px;color:var(--ink);
   }
-  .buschip .tagline{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
-  .buschip .tagline .dot{width:6px;height:6px}
+  .buschip .tagline{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+  .buschip .tagline .dot{width:5px;height:5px}
   .buschip.live .tagline{color:var(--live)}
-  .buschip.est .tagline{color:#8a5a00}
+  .buschip.est .tagline{color:var(--sim)}
+  .buschip.sim .tagline{color:var(--sim)}
+  .buschip.rider .tagline{color:var(--rider)}
   .buschip.sched .tagline{color:var(--sched)}
-  .buschip .big{font-size:15px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
-  .buschip .small{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.3}
-  .buschip[aria-pressed="true"]{border-color:var(--navy);box-shadow:0 0 0 2px rgba(15,42,82,.12);background:#f8fafd}
-  .buschip.live[aria-pressed="true"]{border-color:var(--live);box-shadow:0 0 0 2px rgba(11,107,58,.14);background:#f4fbf6}
-  .buschip.est[aria-pressed="true"]{border-color:#c98b2a;box-shadow:0 0 0 2px rgba(201,139,42,.16);background:#fffdf7}
+  .buschip .big{font-family:var(--mono);font-size:15px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .buschip .small{font-size:10.5px;color:var(--muted);margin-top:2px;line-height:1.3}
+  .buschip[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink);background:#fff}
+  .buschip.live[aria-pressed="true"]{border-color:var(--live);box-shadow:0 0 0 1px var(--live)}
+  .buschip.sim[aria-pressed="true"]{border-color:var(--sim);box-shadow:0 0 0 1px var(--sim)}
+  .buschip.est[aria-pressed="true"]{border-color:var(--sim);box-shadow:0 0 0 1px var(--sim)}
+  .buschip.rider[aria-pressed="true"]{border-color:var(--rider);box-shadow:0 0 0 1px var(--rider)}
 
   /* ---- journey card ---- */
   .jhead{padding:13px 15px 12px;border-bottom:1px solid var(--line)}
   .jtop{display:flex;align-items:center;gap:9px}
-  .jtitle{font-size:16px;font-weight:700;letter-spacing:.01em}
+  .jtitle{font-family:var(--mono);font-size:16px;font-weight:700;letter-spacing:.02em}
   .tag{
-    font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;
-    padding:4px 7px;border-radius:5px;flex:none;
+    font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    padding:4px 6px;border-radius:1px;flex:none;border:1px solid transparent
   }
-  .tag.live{background:var(--live-soft);color:var(--live)}
-  .tag.sched{background:var(--sched-soft);color:var(--sched)}
-  .tag.stale{background:var(--late-soft);color:var(--late)}
-  .tag.rider{background:var(--rider-soft);color:var(--rider)}
-  .tag.est{background:#fdf6e7;color:#8a5a00}
+  .tag.live{background:var(--live-soft);color:var(--live);border-color:var(--live-line)}
+  .tag.sched{background:transparent;color:var(--muted);border-color:var(--rule)}
+  .tag.stale{background:var(--late-soft);color:var(--late);border-color:#e0b8b3}
+  .tag.rider{background:var(--rider-soft);color:var(--rider);border-color:var(--rider-line)}
+  .tag.est{background:var(--sim-soft);color:var(--sim);border-color:#c3cbdb}
+  .tag.sim{background:var(--sim-soft);color:var(--sim);border-color:#c3cbdb}
   .jeta{font-size:14px;font-weight:600;margin-top:7px;line-height:1.35}
   .jsub{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.4}
 
@@ -209,49 +229,49 @@
   .tl{max-height:min(62vh,560px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
   .tlwrap::after{
     content:'';position:absolute;left:0;right:0;bottom:0;height:20px;pointer-events:none;
-    background:linear-gradient(to top,#fff,rgba(255,255,255,0));
+    background:linear-gradient(to top,var(--card),rgba(255,253,248,0));
   }
   .tlInner{padding:4px 0 22px}
 
   .row{
     display:grid;grid-template-columns:26px 1fr auto;align-items:start;column-gap:9px;
-    padding:9px 15px 9px 0;position:relative;
+    padding:9px 15px 9px 0;position:relative;border-bottom:1px dotted #e2d9c6;
   }
   .row.done{padding-top:6px;padding-bottom:6px}
   .row.done .name{font-size:12.5px}
   .row .rail{position:relative;align-self:stretch;min-height:30px}
   .row .rail::before{
-    content:'';position:absolute;left:12px;top:-9px;bottom:-9px;width:2px;background:var(--rail);
+    content:'';position:absolute;left:12px;top:-9px;bottom:-9px;width:1px;background:var(--rail);
   }
   .row.first .rail::before{top:15px}
   .row.last .rail::before{bottom:calc(100% - 15px)}
   .row.done .rail::before{background:var(--rail-done)}
   .row .dotmark{
-    position:absolute;left:6px;top:9px;width:12px;height:12px;border-radius:50%;
-    background:#fff;border:2px solid #b9c3d1;box-sizing:border-box;
+    position:absolute;left:6px;top:9px;width:11px;height:11px;border-radius:50%;
+    background:var(--card);border:1.5px solid #a89c84;box-sizing:border-box;
   }
-  .row.last .dotmark{border-radius:3px}
-  .row.done .dotmark{background:#c8d2df;border-color:#c8d2df}
-  .row.your .dotmark{background:var(--navy);border-color:var(--navy);box-shadow:0 0 0 3px rgba(15,42,82,.14)}
+  .row.last .dotmark{border-radius:1px}
+  .row.done .dotmark{background:#e6ddca;border-color:#cdc1a8}
+  .row.your .dotmark{background:var(--late);border-color:var(--late);box-shadow:0 0 0 3px rgba(179,38,30,.12)}
   .row .name{font-size:13.5px;line-height:1.35;padding-top:3px}
-  .row.done .name{color:#98a1ae}
-  .row.your .name{font-weight:700;color:var(--navy)}
-  .row .meta{font-size:10.5px;color:var(--muted);margin-top:1px;letter-spacing:.01em}
-  .row.your .meta{color:var(--navy);font-weight:600}
+  .row.done .name{color:#a2987f}
+  .row.your .name{font-weight:700;color:var(--ink)}
+  .row .meta{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px;letter-spacing:.06em;text-transform:uppercase}
+  .row.your .meta{color:var(--late);font-weight:600}
   .row .times{text-align:right;padding-top:2px;min-width:66px}
-  .row .t{font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .row.done .t{font-weight:500;color:#98a1ae}
+  .row .t{font-family:var(--mono);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .row.done .t{font-weight:500;color:#a2987f}
   .row .t.printed{font-weight:500;color:var(--muted)}
   .row .d{font-size:10px;font-weight:700;margin-top:2px;white-space:nowrap;letter-spacing:.01em}
   .row .d.late{color:var(--late)}
   .row .d.early{color:var(--early)}
   .row .d .srclabel{margin-right:3px}
-  .row.your{background:#f6f8fc}
+  .row.your{background:#faf4e6}
 
   .busgap{
     display:grid;grid-template-columns:26px 1fr auto;align-items:center;column-gap:9px;
     height:34px;padding-right:15px;position:relative;
-    background:rgba(11,107,58,.07);
+    background:var(--live-soft);border-top:1px solid var(--live-line);border-bottom:1px solid var(--live-line);
   }
   .busgap .rail{position:relative;align-self:stretch}
   .busgap .rail::before{
@@ -259,80 +279,78 @@
   }
   .pin{
     position:absolute;left:12px;top:50%;transform:translate(-50%,-50%);
-    width:24px;height:24px;border-radius:50%;background:var(--live);border:2px solid #fff;
-    box-shadow:0 2px 7px rgba(11,107,58,.45);display:flex;align-items:center;justify-content:center;
+    width:23px;height:23px;border-radius:50%;background:var(--live);border:2px solid #fff;
+    box-shadow:0 2px 7px rgba(29,107,63,.35);display:flex;align-items:center;justify-content:center;
     color:#fff;z-index:2;
   }
   .gapbody{display:flex;align-items:center;gap:7px;min-width:0}
   .plate{
-    background:var(--live);color:#fff;border-radius:5px;padding:3px 7px;
-    font-size:10.5px;font-weight:700;white-space:nowrap;letter-spacing:.02em;
+    background:var(--live);color:#fff;border-radius:1px;padding:3px 6px;
+    font-family:var(--mono);font-size:9px;font-weight:700;white-space:nowrap;letter-spacing:.1em;text-transform:uppercase
   }
-  .gapkm{font-size:10.5px;color:#0a4f2c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .gapwhen{font-size:11px;font-weight:700;color:var(--live);white-space:nowrap}
+  .gapkm{font-size:10.5px;color:#0d4a2b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gapwhen{font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--live);white-space:nowrap}
 
   .tlnote{
     padding:10px 15px;border-top:1px solid var(--line);font-size:11px;color:var(--muted);
-    line-height:1.5;background:#fafbfc;
+    line-height:1.55;background:#faf5e9;
   }
   .tlnote[hidden]{display:none}
   .empty{padding:18px 15px;font-size:13.5px;color:var(--muted);line-height:1.5}
 
-  .busgap.rider{background:rgba(154,83,8,.09)}
-  .busgap.rider .rail::before{background:#b06a12}
-  .busgap.rider .pin{background:#a35b00;box-shadow:0 2px 7px rgba(163,91,0,.45)}
-  .busgap.rider .plate{background:#a35b00}
+  .busgap.rider{background:var(--rider-soft);border-color:var(--rider-line)}
+  .busgap.rider .rail::before{background:var(--rider)}
+  .busgap.rider .pin{background:var(--rider);box-shadow:0 2px 7px rgba(163,91,0,.35)}
+  .busgap.rider .plate{background:var(--rider)}
   .busgap.rider .gapkm{color:#7a4503}
-  .busgap.rider .gapwhen{color:#9a5308}
-  .busgap.hint{background:rgba(179,38,30,.06)}
-  .busgap.hint .rail::before{background:#c9a6a3}
-  .busgap.hint .pin{background:#8d99a8;box-shadow:0 2px 7px rgba(0,0,0,.25)}
-  .busgap.hint .plate{background:#8d99a8}
+  .busgap.rider .gapwhen{color:var(--rider)}
+  .busgap.hint{background:#f6f1e5;border-color:var(--rule)}
+  .busgap.hint .rail::before{background:#b3a992}
+  .busgap.hint .pin{background:#8d8677;box-shadow:none}
+  .busgap.hint .plate{background:#8d8677}
   .busgap.hint .gapkm{color:var(--muted)}
   .busgap.hint .gapwhen{color:var(--muted)}
-  .buschip.rider .tagline{color:var(--rider)}
-  .buschip.rider[aria-pressed="true"]{border-color:#a35b00;box-shadow:0 0 0 2px rgba(163,91,0,.14);background:#fffaf2}
-  .dot.amber{background:#a35b00}
   .riderbanner{
     display:flex;align-items:center;gap:9px;margin:10px 16px 0;padding:9px 12px;font-size:11.5px;
-    background:var(--rider-soft);color:#6d3f00;border:1px solid var(--rider-line);border-radius:12px;line-height:1.4;
+    background:var(--rider-soft);color:#6d3f00;border:1px solid var(--rider-line);border-left:3px solid var(--rider);
+    border-radius:2px;line-height:1.45;
   }
   .riderbanner .rbtext{flex:1;min-width:0}
   .riderbanner button{
-    flex:none;border:1px solid #c98b2a;background:#fff;color:#6d3f00;font:inherit;font-weight:700;
-    font-size:11.5px;padding:6px 10px;border-radius:8px;cursor:pointer;
+    flex:none;border:1px solid var(--rider);background:#fffdf8;color:#6d3f00;font:inherit;font-weight:700;
+    font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:6px 9px;border-radius:2px;cursor:pointer;
   }
   .riderbar[hidden], .riderbanner[hidden]{display:none}
   .riderbar{
-    padding:11px 15px;border-top:1px solid var(--line);display:flex;gap:11px;align-items:flex-start;background:#fafbfc;
+    padding:11px 15px;border-top:1px solid var(--line);display:flex;gap:11px;align-items:flex-start;background:#faf5e9;
   }
   .boardBtn{
-    flex:none;border:1px solid var(--navy);background:#fff;color:var(--navy);font:inherit;font-weight:650;
-    font-size:12.5px;padding:8px 12px;border-radius:9px;cursor:pointer;
+    flex:none;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font:inherit;font-weight:700;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:8px 11px;border-radius:2px;cursor:pointer;
   }
   .boardHint{font-size:11px;color:var(--muted);line-height:1.45}
-  #map{height:300px;background:#e9edf2}
+  #map{height:300px;background:#e9e2d2}
   .legend{display:flex;gap:14px;padding:10px 15px;font-size:11.5px;color:var(--muted);border-top:1px solid var(--line);flex-wrap:wrap}
   .legend span{display:flex;align-items:center;gap:6px}
   .swatch{width:9px;height:9px;border-radius:50%}
   .foot{padding:16px 16px 0;font-size:11.5px;color:var(--muted);line-height:1.6}
-  .foot a{color:var(--navy)}
+  .foot a{color:var(--ink)}
   .buspin{display:flex;align-items:center;gap:4px;transform:translate(-5px,-50%)}
-  .busdot.rider{background:#a35b00}
-  .buslabel.rider{background:#a35b00}
-  .busdot{width:10px;height:10px;border-radius:50%;background:#0b6b3a;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none}
+  .busdot.rider{background:var(--rider)}
+  .buslabel.rider{background:var(--rider)}
+  .busdot{width:10px;height:10px;border-radius:50%;background:var(--live);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.45);flex:none}
   .buslabel{
-    background:#0b6b3a;color:#fff;border-radius:5px;padding:2px 5px;font-size:10px;font-weight:700;
+    background:var(--live);color:#fff;border-radius:2px;padding:2px 5px;font-family:var(--mono);font-size:9.5px;font-weight:700;
     white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.35)
   }
   /* route search */
   .searchbtn{
     display:flex;align-items:center;gap:8px;width:100%;margin-top:10px;
-    background:#173665;color:#fff;border:0;border-radius:10px;padding:9px 12px;
-    font:inherit;font-size:13.5px;text-align:left;cursor:pointer
+    background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:2px;padding:9px 12px;
+    font:inherit;font-size:12.5px;text-align:left;cursor:pointer
   }
-  .searchbtn .mag{opacity:.75;font-size:14px}
-  .searchbtn .hint{margin-left:auto;font-size:11.5px;color:#b9c8de}
+  .searchbtn .mag{opacity:.6;font-size:14px}
+  .searchbtn .hint{margin-left:auto;font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
   .sheet{
     position:fixed;inset:0;z-index:900;background:var(--bg);
     display:flex;flex-direction:column;max-width:520px;margin:0 auto
@@ -340,32 +358,48 @@
   .sheet[hidden]{display:none}
   .sheetbar{
     display:flex;gap:8px;align-items:center;padding:11px 14px;
-    background:var(--navy);position:sticky;top:0
+    background:var(--bg);border-bottom:2px solid var(--ink);position:sticky;top:0
   }
   .sheetbar input{
-    flex:1;min-width:0;font:inherit;font-size:15px;padding:10px 12px;border-radius:9px;
-    border:0;background:#fff;color:var(--ink);-webkit-appearance:none
+    flex:1;min-width:0;font:inherit;font-size:15px;padding:10px 12px;border-radius:2px;
+    border:1px solid var(--rule);background:#fffdf8;color:var(--ink);-webkit-appearance:none
   }
-  .sheetbar input:focus{outline:2px solid #6f9bdc;outline-offset:1px}
+  .sheetbar input:focus{outline:2px solid var(--ink);outline-offset:1px}
   .sheetbar button{
-    background:transparent;border:0;color:#dce6f5;font:inherit;font-size:13.5px;
-    padding:8px 4px;cursor:pointer;flex:none
+    background:transparent;border:0;color:var(--ink);font:inherit;font-family:var(--mono);font-size:10.5px;
+    letter-spacing:.1em;text-transform:uppercase;padding:8px 4px;cursor:pointer;flex:none
   }
-  .sheetmeta{font-size:12px;color:var(--muted);padding:9px 15px 4px}
+  .sheetmeta{font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--muted);padding:10px 15px 4px;text-transform:uppercase}
   .results{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 24px;flex:1}
   .rrow{
     display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;
-    background:var(--card);border:0;border-bottom:1px solid var(--line);
+    background:transparent;border:0;border-bottom:1px solid var(--line);
     padding:11px 15px;font:inherit;color:var(--ink);cursor:pointer
   }
-  .rrow:active{background:#eef2f8}
+  .rrow:active{background:#f7f2e6}
   .rrow .rshort{
-    font-weight:700;font-size:13px;color:var(--navy);background:#e8eef8;
-    border-radius:6px;padding:3px 7px;flex:none;min-width:44px;text-align:center
+    font-family:var(--mono);font-weight:700;font-size:11.5px;color:var(--bg);background:var(--ink);
+    border-radius:2px;padding:3px 6px;flex:none;min-width:44px;text-align:center
   }
-  .rrow .rlong{font-size:14px;line-height:1.3}
+  .rrow .rlong{font-family:var(--serif);font-size:14px;line-height:1.3}
   .rrow .rmeta{font-size:11.5px;color:var(--muted);margin-top:2px}
-  .loaderr{margin:40px 16px;padding:14px;background:var(--card);border-radius:12px;font-size:14px}
+  .loaderr{margin:40px 16px;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:2px;font-size:14px}
+
+  @media (max-width:370px){
+    .brand{font-size:9.5px;letter-spacing:.1em}
+    .brand .bbadge{font-size:9px;padding:3px 4px}
+    .aboutlink{font-size:8.5px;letter-spacing:.08em}
+    .topbar{gap:6px}
+  }
+
+  /* ---- the timetable tier: an estimate, drawn as one ---- */
+  .busgap.sim{background:var(--sim-soft);border-color:#c3cbdb}
+  .busgap.sim .rail::before{background:repeating-linear-gradient(to bottom,#8b98ad 0 4px,transparent 4px 9px)}
+  .busgap.sim .pin{background:var(--card);color:var(--sim);border:2px dashed #8b98ad;box-shadow:none}
+  .busgap.sim .plate{background:var(--sim)}
+  .busgap.sim .gapkm{color:var(--sim)}
+  .busgap.sim .gapwhen{color:var(--sim)}
+
 </style>
 </head>
 <body>
@@ -463,10 +497,10 @@
         </div>
         <div id="map"></div>
         <div class="legend">
-          <span><span class="swatch" style="background:#0b6b3a"></span>Tracked bus</span>
+          <span><span class="swatch" style="background:#1d6b3f"></span>Tracked bus</span>
           <span><span class="swatch" style="background:#a35b00"></span>Rider-reported</span>
-          <span><span class="swatch" style="background:#0f2a52"></span>Your stop</span>
-          <span><span class="swatch" style="background:#8d99a8"></span>Other stops</span>
+          <span><span class="swatch" style="background:#b3261e"></span>Your stop</span>
+          <span><span class="swatch" style="background:#b3a992"></span>Other stops</span>
         </div>
       </section>
     </div>
@@ -477,8 +511,9 @@
     published as open data by reclaim.city (11 November 2026, Open Database Licence).
     Live positions come from a volunteer republication of APSRTC vehicle tracking, refreshed about
     every 20 seconds. Where the live feed has nothing for a bus, a rider on the bus can share its
-    position; that is marked rider-reported and is not official. Otherwise the time shown is the
-    printed scheduled one. <a href="about.html">How these three are weighed, in plain words.</a>
+    position; that is marked rider-reported and is not official. With neither, the bus is placed
+    between its printed stop times and marked estimate.
+    <a href="about.html">Where a bus's position comes from, in plain words.</a>
   </p>
 </div>
 
@@ -496,12 +531,13 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="merge.js"></script>
+<script src="locate.js"></script>
 <script src="fromto.js"></script>
 <script>
 (function(){
   "use strict";
 
-  var M = window.BusMerge, FT = window.BusFromTo;
+  var M = window.BusMerge, FT = window.BusFromTo, L = window.BusLocate;
 
   // The page carries no timetable of its own. It loads one route's file when a
   // route is opened, so opening the page costs about 12 KB, not the whole state.
@@ -760,6 +796,29 @@
     return M.decide(now, evidenceFor(routeId, trip, now));
   }
 
+  // Which midnight a trip's printed times belong to when we place it by the
+  // timetable: the one that puts now inside the trip, else the nearest one.
+  function simAnchor(trip, now){
+    var base = istMidnight(now);
+    var best = base, bestD = Infinity;
+    [base - 86400000, base, base + 86400000].forEach(function(c){
+      var start = c + trip.times[0] * 60000;
+      var end = c + trip.times[trip.times.length - 1] * 60000;
+      if (now >= start && now <= end){ best = c; bestD = -1; return; }
+      if (bestD < 0) return;
+      var d = Math.min(Math.abs(now - start), Math.abs(now - end));
+      if (d < bestD){ bestD = d; best = c; }
+    });
+    return best;
+  }
+
+  // The one resolver: live feed, then rider, then the timetable. Every reading
+  // the page draws comes through here, so a simulated bus cannot be mistaken
+  // for a reported one.
+  function locateFor(routeId, trip, dir, now, anchor, dec){
+    return L.resolve(now, trip, dir, anchor, dec || decisionFor(routeId, trip, now));
+  }
+
   // The next stop a bus at `along` is heading for, from the route's own stop
   // distances: there is no operator sequence for a rider's position.
   function nextStopIndex(trip, dir, along){
@@ -816,11 +875,14 @@
   function routeCandidates(now){
     var dir = dirData(), rows = [];
     dir.trips.forEach(function(t){
-      var dec = decisionFor(state.routeId, t, now);
       var j = t.stops.indexOf(state.stopId);
       if (j < 0) return;
-      var row = {tripId: t.id, trip: t, dec: dec, source: dec.source};
-      if (dec.setsEta && dec.position){
+      var dec = decisionFor(state.routeId, t, now);
+      var liveAnchor = simAnchor(t, now);
+      var loc = locateFor(state.routeId, t, dir, now, liveAnchor, dec);
+      var src = loc.tier === 'none' ? 'timetable' : loc.tier;
+      var row = {tripId: t.id, trip: t, dec: dec, loc: loc, source: src};
+      if (loc.tier === 'live' || loc.tier === 'rider'){
         var v = vehicleFrom(t, dir, dec);
         var ahead = j - v.i;
         if (ahead < -1) return;
@@ -842,8 +904,22 @@
           row.km = pt.kmNext;
           row.printed = printedFor(t, j, anchor);
         }
+      } else if (loc.tier === 'timetable' && loc.position){
+        // Nothing is reporting this bus. It is still on the road as far as the
+        // timetable goes, so it is placed between its two printed stops and
+        // labelled an estimate.
+        var m2 = stopMetaById(dir, state.stopId);
+        var kmTo = (m2 && typeof m2.along === 'number') ? m2.along - loc.position.along : null;
+        if (kmTo !== null && kmTo < -0.5) return;
+        row.sim = true;
+        row.stopsAway = kmTo === null ? null : Math.max(0, j - loc.leg.to);
+        row.km = kmTo === null ? null : Math.max(0, kmTo);
+        row.eta = printedFor(t, j, liveAnchor);
+        row.printed = row.eta;
+        row.v = {along: loc.position.along, i: loc.leg.to, kph: loc.kph || DEFAULT_SPEED_KPH,
+                 simulated: true, label: 'Timetable', source: 'timetable'};
       } else {
-        var a2 = dayAnchorFor(t, now);
+        var a2 = simAnchor(t, now);
         var when = printedFor(t, j, a2);
         if (when < now - 60000) when += 86400000;
         row.when = when;
@@ -882,11 +958,22 @@
     if (!m || m.dir !== state.dir) return null;
     var trip = m.trip, dir = routeOf(state.routeId).dirs[m.dir];
     var dec = decisionFor(state.routeId, trip, now);
-    var v = dec.position ? vehicleFrom(trip, dir, dec) : null;
+    var anchor = simAnchor(trip, now);
+    var loc = locateFor(state.routeId, trip, dir, now, anchor, dec);
+    var v = null;
+    if (loc.tier === 'live' || loc.tier === 'rider'){
+      v = vehicleFrom(trip, dir, dec);
+      anchor = anchorFor(trip, v.i, now);
+    } else if (loc.tier === 'timetable' && loc.position){
+      v = {
+        along: loc.position.along, lat: loc.position.lat, lon: loc.position.lon,
+        kph: loc.kph || DEFAULT_SPEED_KPH, fixTs: now, i: loc.leg.to,
+        label: 'Timetable', source: 'timetable', simulated: true
+      };
+    }
     var yourIdx = trip.stops.indexOf(state.stopId);
-    var anchor = v ? anchorFor(trip, v.i, now) : dayAnchorFor(trip, now);
     var busIdx = v ? v.i : -1;
-    var proj = (v && dec.setsEta) ? projectTimes(trip, dir, v, anchor, now) : null;
+    var proj = (v && !v.simulated && dec.setsEta) ? projectTimes(trip, dir, v, anchor, now) : null;
     var rows = [];
 
     for (var k = 0; k < trip.stops.length; k++){
@@ -897,10 +984,11 @@
         name: meta ? meta.name : 'Stop ' + trip.stops[k],
         along: meta ? meta.along : null,
         printed: printed, time: printed, est: false, delay: 0, passed: false,
-        your: (k === yourIdx), src: dec.source
+        your: (k === yourIdx), src: loc.tier
       };
       if (v){
         if (k < busIdx) r.passed = true;
+        else if (k === busIdx) r.atBus = true;
         else if (proj && proj.eta && typeof proj.eta[k] === 'number'){
           r.time = proj.eta[k];
           r.est = true;
@@ -915,13 +1003,14 @@
     if (v && busIdx >= 0){
       var a0 = busIdx > 0 ? rows[busIdx - 1].along : null;
       var a1 = rows[busIdx] ? rows[busIdx].along : null;
-      var f = 0.5;
-      if (typeof a0 === 'number' && typeof a1 === 'number' && a1 > a0){
+      var f = (v.simulated && typeof loc.frac === 'number') ? loc.frac : 0.5;
+      if (typeof a0 === 'number' && typeof a1 === 'number' && a1 > a0 && typeof v.along === 'number'){
         f = Math.max(0, Math.min(1, (v.along - a0) / (a1 - a0)));
       }
       gap = {
         before: busIdx, frac: f,
-        kmNext: (typeof a1 === 'number') ? Math.max(0, a1 - v.along) : null,
+        kmNext: (typeof a1 === 'number' && typeof v.along === 'number' && a1 > v.along)
+          ? Math.max(0, a1 - v.along) : null,
         nextName: rows[busIdx] ? rows[busIdx].name : '',
         etaNext: rows[busIdx] ? rows[busIdx].time : null
       };
@@ -930,7 +1019,8 @@
     if (v && yourIdx === busIdx - 1) rows[yourIdx].leaving = true;
 
     return {
-      sel: sel, trip: trip, dir: dir, vehicle: v, decision: dec, source: dec.source,
+      sel: sel, trip: trip, dir: dir, vehicle: v, decision: dec, source: loc.tier,
+      loc: loc, simulated: loc.tier === 'timetable', running: loc.running,
       hint: !!dec.hint, busIdx: busIdx, yourIdx: yourIdx,
       yourRow: yourIdx >= 0 ? rows[yourIdx] : null,
       rows: rows, gap: gap, anchor: anchor, mismatch: !!(proj && proj.mismatch)
@@ -952,13 +1042,14 @@
     s.textContent = text || M.label(dec);
     return s;
   }
-  function busTagEl(dec){
+  function busTagEl(dec, loc){
     var tag = document.createElement('span');
-    var cls = dec.estimate ? 'est'
-      : dec.hint ? 'stale'
-      : (dec.source === 'live' ? 'live' : (dec.source === 'rider' ? 'rider' : 'sched'));
+    var tier = loc ? loc.tier : (dec && dec.source);
+    var cls = tier === 'live' ? (dec && dec.estimate ? 'est' : 'live')
+      : tier === 'rider' ? 'rider'
+      : tier === 'timetable' ? 'sim' : 'sched';
     tag.className = 'tag ' + cls;
-    tag.textContent = M.label(dec);
+    tag.textContent = loc ? loc.short : M.label(dec);
     return tag;
   }
 
@@ -983,8 +1074,8 @@
       dot.className = 'dot grey';
       text.textContent = nLive
         ? nLive + (nLive === 1 ? ' tracked bus on this route,' : ' tracked buses on this route,') +
-          ' none heading to this stop right now. Times below are printed.'
-        : 'No tracked bus on this route right now. Times below are printed.';
+          ' none heading to this stop right now. The buses below are placed by the timetable and marked estimate.'
+        : 'No bus on this route is reporting itself right now. The buses below are placed by the timetable, so their positions are estimates and their times are the printed ones.';
     } else {
       var live = est.filter(function(r){ return r.dec.confidence === 'authoritative'; }).length;
       var ests = est.filter(function(r){ return r.dec.estimate; }).length;
@@ -1017,17 +1108,18 @@
     rows.slice(0, 8).forEach(function(c){
       var b = document.createElement('button');
       b.type = 'button';
-      b.className = 'buschip ' + (c.dec && c.dec.estimate ? 'est'
-        : (c.source === 'live' ? 'live' : (c.source === 'rider' ? 'rider' : 'sched')));
+      b.className = 'buschip ' + (c.sim ? 'sim'
+        : (c.dec && c.dec.estimate ? 'est'
+        : (c.source === 'live' ? 'live' : (c.source === 'rider' ? 'rider' : 'sched'))));
       b.setAttribute('aria-pressed', state.selTrip === c.tripId ? 'true' : 'false');
 
       var tag = document.createElement('span');
       tag.className = 'tagline';
       var d = document.createElement('span');
       d.className = 'dot' + (c.source === 'live' && !(c.dec && c.dec.estimate) ? ''
-        : (c.source === 'rider' ? ' amber' : ' grey'));
+        : (c.source === 'rider' ? ' amber' : (c.sim ? ' slate' : ' grey')));
       tag.appendChild(d);
-      tag.appendChild(document.createTextNode(M.label(c.dec)));
+      tag.appendChild(document.createTextNode(c.loc ? c.loc.short : M.label(c.dec)));
 
       var big = document.createElement('div');
       big.className = 'big';
@@ -1035,7 +1127,9 @@
 
       var small = document.createElement('div');
       small.className = 'small';
-      if (c.source !== 'timetable'){
+      if (c.sim){
+        small.textContent = (typeof c.km === 'number' && c.km > 0.05) ? fmtKm(c.km) + ' away · estimate' : 'estimate from timetable';
+      } else if (c.source === 'live' || c.source === 'rider'){
         var label = c.source === 'rider' ? (c.v && c.v.riders > 1 ? c.v.riders + ' riders' : 'rider') : (c.v && c.v.label ? c.v.label : 'Bus');
         var away = c.departed ? 'leaving now'
           : (c.stopsAway === 0 && typeof c.km === 'number') ? fmtKm(c.km) + ' away'
@@ -1100,10 +1194,9 @@
     // every time says which of the three sources it came from
     var line = document.createElement('div');
     line.className = 'd' + (r.delay ? (r.delay > 0 ? ' late' : ' early') : '');
-    var badge = srcEl(dec, r.est ? M.label(dec) : 'printed');
-    line.appendChild(badge);
+    if (r.your || r.atBus) line.appendChild(srcEl(dec, r.est ? M.label(dec) : 'printed'));
     if (r.delay) line.appendChild(document.createTextNode((r.delay > 0 ? '+' : '−') + Math.abs(r.delay) + ' min'));
-    times.appendChild(line);
+    if (line.childNodes.length) times.appendChild(line);
 
     el.appendChild(rail); el.appendChild(body); el.appendChild(times);
     return el;
@@ -1111,7 +1204,7 @@
 
   function gapEl(j, now){
     var el = document.createElement('div');
-    var cls = 'busgap' + (j.source === 'rider' ? ' rider' : '') + (j.hint ? ' hint' : '');
+    var cls = 'busgap' + (j.simulated ? ' sim' : '') + (j.source === 'rider' ? ' rider' : '') + (j.hint ? ' hint' : '');
     el.className = cls;
     var rail = document.createElement('div');
     rail.className = 'rail';
@@ -1124,21 +1217,24 @@
     body.className = 'gapbody';
     var plate = document.createElement('span');
     plate.className = 'plate';
-    plate.textContent = j.source === 'rider'
+    plate.textContent = j.simulated ? 'Estimate'
+      : j.source === 'rider'
       ? (j.vehicle && j.vehicle.riders > 1 ? j.vehicle.riders + ' riders' : 'Rider')
       : ((j.vehicle && j.vehicle.label) ? j.vehicle.label : 'Bus');
     body.appendChild(plate);
-    if (j.gap.kmNext !== null){
+    if (j.gap.nextName){
       var kmEl = document.createElement('span');
       kmEl.className = 'gapkm';
-      kmEl.textContent = (j.gap.kmNext >= 0.6 ? fmtKm(j.gap.kmNext) : 'at') + ' ' +
-        (j.gap.kmNext >= 0.6 ? 'to ' : '') + j.gap.nextName;
+      kmEl.textContent = (j.gap.kmNext !== null && j.gap.kmNext >= 0.6)
+        ? fmtKm(j.gap.kmNext) + ' to ' + j.gap.nextName
+        : 'next: ' + j.gap.nextName;
       body.appendChild(kmEl);
     }
 
     var when = document.createElement('div');
     when.className = 'gapwhen';
-    when.textContent = j.hint ? fmtAgo(now - j.vehicle.fixTs) : (j.gap.etaNext ? fmtClock(j.gap.etaNext) : '');
+    when.textContent = j.simulated ? 'timetable'
+      : j.hint ? fmtAgo(now - j.vehicle.fixTs) : (j.gap.etaNext ? fmtClock(j.gap.etaNext) : '');
 
     el.appendChild(rail); el.appendChild(body); el.appendChild(when);
     return el;
@@ -1179,18 +1275,38 @@
       title.textContent = fmtClock(j.yourRow ? j.yourRow.printed : j.anchor + j.trip.times[0] * 60000);
     }
     top.appendChild(title);
-    top.appendChild(busTagEl(dec));
+    top.appendChild(busTagEl(dec, j.loc));
 
     var etaLine = document.createElement('div');
     etaLine.className = 'jeta';
     var subLine = document.createElement('div');
     subLine.className = 'jsub';
 
-    if (j.vehicle && j.yourRow && dec.setsEta){
+    if (j.simulated && j.yourRow){
+      var y2 = j.yourRow;
+      var nextBit = (j.gap && j.gap.kmNext !== null && j.gap.kmNext >= 0.6)
+        ? ' · ' + fmtKm(j.gap.kmNext) + ' to ' + j.gap.nextName
+        : (j.gap && j.gap.nextName ? ' · next: ' + j.gap.nextName : '');
+      etaLine.textContent = (j.busIdx > j.yourIdx)
+        ? 'Left ' + yourName + ' at ' + fmtClock(y2.time) + nextBit
+        : 'Due ' + fmtClock(y2.time) + ' at ' + yourName + nextBit;
+      subLine.textContent = 'Towards ' + j.dir.headsign + ' · ' + j.trip.stops.length +
+        ' stops · placed by the timetable, no live position for this bus';
+    } else if (!j.running){
+      etaLine.textContent = j.loc.phase === 'after'
+        ? 'This service has finished for the day'
+        : 'Next departure ' + fmtClock(j.anchor + j.trip.times[0] * 60000);
+      subLine.textContent = 'Towards ' + j.dir.headsign + ' · ' + j.trip.stops.length +
+        ' stops · nothing is reporting this bus and it is not on the road right now';
+    } else if (j.vehicle && j.yourRow && dec.setsEta){
       var y = j.yourRow;
       var stopsAway = j.yourIdx - j.busIdx;
       if (stopsAway === -1){
-        etaLine.textContent = 'Leaving ' + yourName + ' now · printed ' + fmtClock(y.printed);
+        var yourMeta = stopMetaById(j.dir, state.stopId);
+        var pastKm = (yourMeta && typeof yourMeta.along === 'number' && typeof j.vehicle.along === 'number')
+          ? Math.max(0, j.vehicle.along - yourMeta.along) : 0;
+        etaLine.textContent = (pastKm > 0.6 ? 'Just left ' + yourName : 'Leaving ' + yourName + ' now') +
+          ' · printed ' + fmtClock(y.printed);
       } else if (y.est){
         var awayTxt = (stopsAway <= 0 && j.gap && j.gap.kmNext !== null)
           ? fmtKm(j.gap.kmNext) + ' away'
@@ -1229,7 +1345,7 @@
     if (j.gap && j.gap.before >= total) inner.appendChild(gapEl(j, now));
 
     note.hidden = false;
-    note.textContent = M.explain(dec) + (j.mismatch
+    note.textContent = (j.loc && j.loc.detail ? j.loc.detail : M.explain(dec)) + (j.mismatch
       ? " This position does not line up with the bus's printed times, so the printed times are shown."
       : '');
     if (dec.also){

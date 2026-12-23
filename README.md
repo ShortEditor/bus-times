@@ -15,9 +15,10 @@ day. Then open the one you are on and watch it come down the list of stops towar
   the page, in order, with its time on the right. The bus is drawn as a marker
   sitting on the line between the two stops it is currently between, so you can see
   where it is and how many stops away yours is without reading a map.
-- **Every time says where it came from.** `LIVE` (the bus's own tracker), `LIVE 6m`
-  (its last fix, with its age), `2 RIDERS` / `1 RIDER` (a phone on the bus), or
-  `PRINTED` (the timetable). See [How the three sources are weighed](#how-the-three-sources-are-weighed).
+- **Every bus says where its position came from.** `LIVE` (the bus's own tracker),
+  `LIVE 11m` (its last fix, with its age), `1 RIDER` / `2 RIDERS` (a phone on the bus),
+  or `ESTIMATE` (placed by the timetable, drawn with a dashed marker). See
+  [Where a bus's position comes from](#where-a-buss-position-comes-from).
 - **A rider can stand in for a dead tracker.** Any route, any bus: tap **I'm on this
   bus** and your phone's position becomes that bus's position for everyone looking at
   the route, until you tap off. Several riders on one bus are combined.
@@ -96,19 +97,29 @@ every trip in that direction with its stop sequence and minutes-past-midnight ti
 - If the feed is down, or nothing is tracked on this route, the page says so and shows
   the printed timetable with no marker.
 
-## How the three sources are weighed
+## Where a bus's position comes from
 
-Three things can say where a bus is: the bus's own tracker, a rider's phone, and the
-printed timetable. `merge.js` decides between them, `merge.test.cjs` holds it to the
-rules, and `about.html` says the same thing to a reader. The rules, in the order the
-code applies them:
+One resolver, `locate.js`, answers that for every bus the page draws, and every answer
+carries its tier. The order is fixed:
+
+1. **`live` - APSRTC's own vehicle feed**, when it is reporting that bus.
+2. **`rider` - a passenger on the bus**, when the feed has nothing for it.
+3. **`timetable` - the printed timetable**, when neither exists: the bus is placed
+   between the two stops it should be between, in proportion to the printed times.
+
+A lower tier never masks a higher one. `merge.js` decides freshness and agreement
+between live and rider (`merge.test.cjs`); `locate.js` adds the third tier and the
+honest edges (`locate.test.cjs`); `about.html` says the same thing to a reader.
+
+### The rules
 
 1. **The timetable is the base layer.** It decides which trips exist. A rider report is
    only ever attached to a trip the timetable lists, so no report can invent a trip.
 2. **A live position under 60 seconds old sets the times on its own.**
-3. **Older than a minute it becomes an estimate** carrying its age (`LIVE 6m`): it loses
-   to anything fresher, and the printed time stays beside it. Past twelve minutes it is
-   dropped entirely.
+3. **A live position up to half an hour old still counts as the feed reporting the bus**,
+   but it cannot stand alone: it becomes an estimate carrying its age (`LIVE 11m`), it
+   loses to anything fresher, and the printed time stays beside it. Past half an hour
+   the fix is dropped and the bus falls to the next tier.
 4. **A rider report beats the timetable** for late or gone.
 5. **A rider stops contributing when they stop sending.** The phone sends every 30 s, so
    90 s of silence means they are out; inside ten minutes the report is still evidence
@@ -118,16 +129,23 @@ code applies them:
 7. **Two independent riders inside ten minutes outrank one.** Their positions are
    combined (median along the route). Two riders more than 3 km apart are not describing
    one bus, so the freshest one is used and the card says so.
+8. **With neither live nor rider, the timetable estimate moves the bus.** It sits between
+   the stop it should have left and the next one, by the fraction of the printed time
+   between them, and it moves as the clock moves. It is drawn with a dashed marker and
+   labelled `ESTIMATE`, never `LIVE`.
+9. **The estimate degrades honestly.** Before the first departure and after the last
+   arrival no bus is drawn: the page says the service has not started, or has finished
+   for the day, with the time it next leaves or last arrived.
 
 ### Why the estimate tier exists
 
 The rule says a live position under a minute old sets the times. APSRTC's feed does not
-work at that speed: across the 3,814 vehicles in one snapshot, the median fix was
-**5 min 44 s** old and **none** was under a minute (10th percentile 158 s, 90th 629 s).
-Applied literally, rule 2 would leave every bus in the state with printed times and no
-live layer at all. So a fix between one and twelve minutes old is shown as an estimate
-that carries its age, loses to any fresher source, and keeps the printed time beside it.
-If the operator's feed gets faster, the green `LIVE` tag comes back on its own.
+work at that speed: across the 3,164 vehicles in one snapshot tonight, the median fix was
+**11 minutes** old and **none** was under a minute. Applied literally, rule 2 would leave
+every bus in the state with printed times and no live layer at all. So a fix up to half an
+hour old is shown as an estimate that carries its age, loses to any fresher source, and
+keeps the printed time beside it. If the operator's feed gets faster, the green `LIVE` tag
+comes back on its own.
 
 ## Rider-reported buses
 
