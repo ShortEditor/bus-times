@@ -20,8 +20,20 @@ jobs:
         run: bash android/stage-assets.sh
       - name: Build the debug APK
         working-directory: android
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/gradle.log
+      - name: Show the end of the Gradle log
+        if: always()
+        run: |
+          {
+            echo '### Gradle log tail'
+            echo '```'
+            tail -n 60 /tmp/gradle.log || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: success()
         with:
           name: bus-times-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
