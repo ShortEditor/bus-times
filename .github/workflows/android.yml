@@ -27,9 +27,13 @@ jobs:
         if: always()
         run: |
           {
-            echo '### Gradle log tail'
+            echo '### What went wrong'
             echo '```'
-            tail -n 60 /tmp/gradle.log || true
+            grep -n -i -B 3 -A 25 'what went wrong' /tmp/gradle.log | head -60 || true
+            echo '--- execution failed ---'
+            grep -n -i 'execution failed\|failed to\|error:' /tmp/gradle.log | head -30 || true
+            echo '--- tail ---'
+            tail -n 12 /tmp/gradle.log
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
