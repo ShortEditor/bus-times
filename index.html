@@ -1094,7 +1094,13 @@
     var picker = document.getElementById('picker');
     picker.innerHTML = '';
     var stop = stopById(state.stopId);
-    document.getElementById('pickerLabel').textContent = 'Buses to ' + (stop ? stop.name : 'your stop');
+    // The chips are the next buses of the direction on screen, so the header
+    // names that direction. "Buses to <your stop>" read wrong when your stop is
+    // where the bus starts, which is the usual case on a first open.
+    var dir = dirData();
+    document.getElementById('pickerLabel').textContent = (dir && dir.headsign)
+      ? 'Next buses towards ' + dir.headsign
+      : 'Next buses at ' + (stop ? stop.name : 'your stop');
 
     if (!rows.length){
       var p = document.createElement('div');
