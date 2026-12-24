@@ -537,7 +537,9 @@
 (function(){
   "use strict";
 
-  var M = window.BusMerge, FT = window.BusFromTo, L = window.BusLocate;
+  // Leaflet owns the global L. The locator is aliased separately: naming it L
+  // here shadowed Leaflet inside this closure and broke every map call.
+  var M = window.BusMerge, FT = window.BusFromTo, LOC = window.BusLocate;
 
   // The page carries no timetable of its own. It loads one route's file when a
   // route is opened, so opening the page costs about 12 KB, not the whole state.
@@ -816,7 +818,7 @@
   // the page draws comes through here, so a simulated bus cannot be mistaken
   // for a reported one.
   function locateFor(routeId, trip, dir, now, anchor, dec){
-    return L.resolve(now, trip, dir, anchor, dec || decisionFor(routeId, trip, now));
+    return LOC.resolve(now, trip, dir, anchor, dec || decisionFor(routeId, trip, now));
   }
 
   // The next stop a bus at `along` is heading for, from the route's own stop
