@@ -16,13 +16,17 @@ import androidx.webkit.WebViewAssetLoader;
 
 /**
  * The whole app is the page in assets/site, served to the WebView over
- * https://appassets.androidplatform.net/ so fetch() of the bundled timetable
- * works (a file:// origin cannot fetch its own files). Nothing is fetched from
- * the network except the live feed, map tiles and the rider broker.
+ * https://appassets.androidplatform.net/site/ so fetch() of the bundled
+ * timetable works (a file:// origin cannot fetch its own files). Nothing is
+ * fetched from the network except the live vehicle feed and the map tiles.
+ *
+ * Rider location sharing is deliberately absent: the web page's rider layer
+ * needs the public MQTT broker, and this build ships without that client, so
+ * the page leaves the button hidden and never asks for a position.
  */
 public class MainActivity extends Activity {
 
-    private static final String ORIGIN = "https://appassets.androidplatform.net/";
+    private static final String START_URL = "https://appassets.androidplatform.net/site/index.html";
     private WebView web;
 
     @Override
@@ -30,7 +34,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
 
         final WebViewAssetLoader loader = new WebViewAssetLoader.Builder()
-                .addPathHandler("/", new WebViewAssetLoader.AssetsPathHandler(this, "site"))
+                .addPathHandler("/site/", new WebViewAssetLoader.AssetsPathHandler(this))
                 .build();
 
         web = new WebView(this);
@@ -42,7 +46,6 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setGeolocationEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         web.setWebViewClient(new WebViewClient() {
@@ -55,17 +58,14 @@ public class MainActivity extends Activity {
         web.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
-                if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
-                    cb.invoke(origin, true, false);
-                } else {
-                    requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
-                    cb.invoke(origin, false, false);
-                }
+                // The page asks only if a rider layer is present; this build has
+                // none, so the prompt is declined rather than granted.
+                cb.invoke(origin, false, false);
             }
         });
 
         setContentView(web);
-        if (state == null) web.loadUrl(ORIGIN + "index.html");
+        if (state == null) web.loadUrl(START_URL);
         else web.restoreState(state);
     }
 
